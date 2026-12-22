@@ -10,8 +10,9 @@
 my-blog/
 ├── index.html          页面骨架、导航、搜索弹窗
 ├── assets/
-│   ├── styles.css      昼夜双主题、三栏布局、响应式
+│   ├── styles.css      昼夜双主题、三栏布局、响应式、后台样式
 │   ├── data.js         ★ 所有内容都在这里（站点信息、文章、随笔、标签、播放器）
+│   ├── admin.js        ★ 写作后台（#/admin）：表单写作、预览、通过 GitHub API 提交
 │   └── app.js          路由、搜索、日历、主题切换
 ├── .nojekyll           告诉 GitHub Pages 不要走 Jekyll 处理
 └── README.md
@@ -55,6 +56,16 @@ python -m http.server 8910
 ```
 
 `content` 里直接写 HTML，外层用反引号包住。
+
+## 写作后台（推荐）
+
+站点自带一个纯前端的写作后台：打开 `https://<你的用户名>.github.io/wanfeng-blog/#/admin`（或点页脚右下角的「写作后台」）。
+
+- **登录**：粘贴一个只授权本仓库的 GitHub Fine-grained token（Repository access 选 `wanfeng-blog`，Permissions → Contents 设为 **Read and write**）。令牌只保存在当前浏览器的 localStorage（键名 `wx-gh-token`），不会上传到别处。
+- **能做什么**：文章的新建 / 编辑 / 删除、随笔的新增 / 删除；正文用纯文本写（空行分段、`## ` 小标题、`- ` 列表项、`**加粗**`），可点「预览效果」；保存后通过 GitHub API 提交 `assets/data.js`，约 1 分钟后线上生效。
+- **原理**：`assets/admin.js` 读取 `assets/data.js` → 解析成数据 → 表单编辑 → 重新生成文件内容 → 调用 GitHub Contents API 提交。仓库地址在 `admin.js` 顶部的 `CFG` 里（`owner / repo / branch / path`）。
+- **安全**：没有令牌的人打开 `#/admin` 只能看到一个连接页，改不了任何东西；访客始终只读。令牌建议设置过期时间，丢了随时在 GitHub 撤销。
+- **换设备**：令牌不会同步，换电脑或清浏览器数据后重新粘贴一次即可。
 
 ## 发布到 GitHub Pages
 

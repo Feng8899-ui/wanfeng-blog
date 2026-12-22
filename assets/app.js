@@ -211,6 +211,7 @@
     else if (hash === "archive") { archive(); setActive("archive"); }
     else if (hash === "notes") { notes(); setActive("notes"); }
     else if (hash === "about") { about(); setActive("about"); }
+    else if (hash === "admin" && window.AdminView) { window.AdminView(app); setActive(""); }
     else if (hash.startsWith("post/")) { post(hash.slice(5)); setActive("home"); }
     else { home(); setActive("home"); }
     document.getElementById("mobileMenu").hidden = true;
