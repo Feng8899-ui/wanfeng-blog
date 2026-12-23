@@ -154,9 +154,20 @@ html[data-theme="paper"] .icon-btn:hover { background: rgba(41,38,34,.06); }
 .player-btns button { border: 0; background: none; padding: 0; color: var(--ink-60); cursor: pointer; display: grid; place-items: center; }
 .play-btn { width: 28px; height: 28px; border-radius: 50% !important; background: var(--ink) !important; color: var(--paper) !important; }
 
+.skill-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin-bottom: 16px; }
+.skill-head .card-title { margin: 0; text-align: left; }
+.skill-auto { font: 500 9px/1 var(--sans); letter-spacing: .06em; color: var(--ink-60); border: 1px solid var(--ink-14); border-radius: 10px; padding: 3px 7px; white-space: nowrap; }
 .skill-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px 6px; place-items: center; }
-.skill-item { display: grid; justify-items: center; gap: 5px; font: 500 8px/1 var(--sans); color: var(--ink-60); }
-.skill-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font: 600 12px/1 var(--sans); color: #fff; }
+.skill-item { display: grid; justify-items: center; gap: 5px; max-width: 100%; border: 0; background: none; padding: 0; cursor: pointer; font: 500 8px/1 var(--sans); color: var(--ink-60); transition: color .2s; }
+.skill-item:hover, .skill-item:focus-visible { color: var(--accent); }
+.skill-item:focus-visible { outline: 1px dotted var(--accent); outline-offset: 3px; border-radius: 6px; }
+.skill-icon { width: 28px; height: 28px; border-radius: 8px; display: grid; place-items: center; font: 600 12px/1 var(--sans); color: #fff; transition: transform .18s var(--ease); }
+.skill-icon-sm { font-size: 9.5px; letter-spacing: -.02em; }
+.skill-item:hover .skill-icon { transform: translateY(-1px); }
+.skill-name { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.skill-foot { margin-top: 13px; text-align: center; font: 500 8.5px/1.4 var(--sans); color: var(--ink-60); letter-spacing: .02em; }
+.skill-empty { display: grid; gap: 6px; justify-items: center; text-align: center; padding: 6px 4px 4px; font: 500 9.5px/1.65 var(--sans); color: var(--ink-60); }
+.skill-empty b { font-weight: 600; font-size: 10px; color: var(--ink); letter-spacing: .02em; }
 
 .searchbar {
   display: flex; align-items: center; gap: 10px;
@@ -322,6 +333,7 @@ html[data-theme="paper"] .icon-btn:hover { background: rgba(41,38,34,.06); }
 .admin-avatar-actions { display: grid; gap: 8px; min-width: 0; }
 .admin-avatar-actions .admin-actions { margin-top: 0; }
 .admin-settings-head { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--ink-14); }
+.admin-hint-block { margin: 8px 0 0; }
 
 @media (max-width: 1080px) {
   .home-grid { grid-template-columns: 240px minmax(0, 1fr); }
