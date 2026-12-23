@@ -11,13 +11,32 @@ const SITE = {
 };
 
 const TRACK = {
-  "title": "心似烟火",
-  "artist": "陈雪千",
+  "title": "晴天",
+  "artist": "周杰伦",
   "src": "",
-  "progress": 12,
+  "progress": 0,
   "current": "0:00",
-  "total": "4:31"
+  "total": "4:29"
 };
+
+const PLAYLIST = [
+  { title: "晴天", artist: "周杰伦", total: "4:29" },
+  { title: "七里香", artist: "周杰伦", total: "4:59" },
+  { title: "稻香", artist: "周杰伦", total: "3:43" },
+  { title: "告白气球", artist: "周杰伦", total: "3:35" },
+  { title: "简单爱", artist: "周杰伦", total: "4:28" },
+  { title: "夜曲", artist: "周杰伦", total: "3:46" },
+  { title: "青花瓷", artist: "周杰伦", total: "3:59" },
+  { title: "搁浅", artist: "周杰伦", total: "4:00" },
+  { title: "退后", artist: "周杰伦", total: "4:14" },
+  { title: "蒲公英的约定", artist: "周杰伦", total: "4:12" },
+  { title: "倒带", artist: "蔡依林", total: "4:19" },
+  { title: "日不落", artist: "蔡依林", total: "3:50" },
+  { title: "说爱你", artist: "蔡依林", total: "3:46" },
+  { title: "布拉格广场", artist: "蔡依林 / 周杰伦", total: "4:54" },
+  { title: "爱情三十六计", artist: "蔡依林", total: "3:37" },
+  { title: "柠檬草的味道", artist: "蔡依林", total: "4:34" }
+];
 
 const SKILLS = [
   { label: "Vue", bg: "#42b883", text: "V" },
