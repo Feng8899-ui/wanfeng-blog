@@ -10,6 +10,10 @@
   };
   const TOKEN_KEY = "wx-gh-token";
   const API = "https://api.github.com";
+  const AVATAR_PATH = "assets/images/avatar.png";
+  const AVATAR_SIZE = 256;
+  const DEFAULT_LIKES = "悬疑 · 综艺 · 夜里写字";
+  const DEFAULT_CONTACT = "邮箱 / GitHub（待补充）";
   const G = typeof window !== "undefined" ? window : globalThis;
 
   /* ---------------- 纯函数（可单独测试） ---------------- */
@@ -177,6 +181,12 @@
     return d.getFullYear() + "-" + p(d.getMonth() + 1) + "-" + p(d.getDate());
   }
 
+  function defaultIntro(site) {
+    const owner = String((site && site.owner) || "晚").trim() || "晚";
+    const since = (site && site.since) || "";
+    return "你好，我是" + owner + "。这个站点从 " + since + " 开始，用来放我的观影笔记、生活碎片和随手写的随笔。\n\n喜欢悬疑，也喜欢综艺。喜欢夜里看片，白天写点东西。这里不追求更新频率，只记录当下真实在想的事。";
+  }
+
   function sortPosts(posts) {
     return posts.slice().sort((a, b) => String(b.date).localeCompare(String(a.date)));
   }
@@ -201,7 +211,8 @@
     return {
       token: getToken(), user: null, data: null, sha: "", raw: "",
       ready: false, busy: false, tab: "posts", editing: null,
-      msg: null, gateMsg: null, confirmPost: null, confirmNote: null
+      msg: null, gateMsg: null, confirmPost: null, confirmNote: null,
+      avatarPreview: null
     };
   }
 
@@ -280,7 +291,7 @@
     if (state.msg) {
       html += `<div class="admin-msg ${state.msg.type === "ok" ? "ok" : "err"}">${esc(state.msg.text)}</div>`;
     }
-    html += state.tab === "posts" ? postsHTML() : notesHTML();
+    html += state.tab === "posts" ? postsHTML() : state.tab === "notes" ? notesHTML() : settingsHTML();
     return html;
   }
 
@@ -331,6 +342,7 @@
     return `<div class="admin-tabs">
       <button class="admin-tab ${state.tab === "posts" ? "active" : ""}" data-act="tab" data-tab="posts">文章 <span>${d.posts.length}</span></button>
       <button class="admin-tab ${state.tab === "notes" ? "active" : ""}" data-act="tab" data-tab="notes">随笔 <span>${d.notes.length}</span></button>
+      <button class="admin-tab ${state.tab === "settings" ? "active" : ""}" data-act="tab" data-tab="settings">设置</button>
     </div>`;
   }
 
@@ -430,6 +442,69 @@
     <div class="admin-panel">
       <div class="admin-panel-head"><b>随笔列表</b><span class="admin-hint">共 ${d.notes.length} 条</span></div>
       ${rows || `<div class="admin-empty">还没有随笔。</div>`}
+    </div>`;
+  }
+
+  function settingsHTML() {
+    const s = state.data.site || {};
+    const owner = String(s.owner || "晚").trim() || "晚";
+    const preview = state.avatarPreview || s.avatar || "";
+    const avatarBox = preview
+      ? `<div class="avatar admin-avatar"><img src="${esc(preview)}" alt="头像预览"></div>`
+      : `<div class="avatar admin-avatar">${esc(owner.slice(-1))}</div>`;
+    return `<div class="admin-panel">
+      <div class="admin-panel-head"><b>头像</b><span class="admin-hint">上传后自动裁成正方形并压缩，存到仓库 ${esc(AVATAR_PATH)}</span></div>
+      <div class="admin-avatar-row">
+        ${avatarBox}
+        <div class="admin-avatar-actions">
+          <input id="avatarFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+          <div class="admin-actions">
+            <button class="btn btn-ghost btn-sm" data-act="pick-avatar" ${state.busy ? "disabled" : ""}>选择图片…</button>
+            ${state.avatarPreview ? `<button class="btn btn-primary btn-sm" data-act="save-avatar" ${state.busy ? "disabled" : ""}>保存头像</button>` : ""}
+            ${s.avatar && !state.avatarPreview ? `<button class="btn btn-ghost btn-sm" data-act="clear-avatar" ${state.busy ? "disabled" : ""}>移除头像</button>` : ""}
+          </div>
+          <span class="admin-hint">${state.avatarPreview ? "已选好图片并裁剪为正方形，点「保存头像」上传。" : (s.avatar ? "正在使用图片头像。" : "当前是文字头像（取署名的最后一个字）。")}</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="setAvatar">头像图片地址 <span class="field-tip">留空则用文字头像；也可以直接填外部图片链接</span></label>
+        <input id="setAvatar" type="text" value="${esc(s.avatar || "")}" placeholder="assets/images/avatar.png" spellcheck="false" />
+      </div>
+
+      <div class="admin-panel-head admin-settings-head"><b>站点与个人信息</b><span class="admin-hint">保存后首页名片、关于页、导航与浏览器标题一起更新</span></div>
+      <div class="row-2">
+        <div class="field"><label for="setName">站点名</label><input id="setName" type="text" value="${esc(s.name || "")}" placeholder="晚风小站" /></div>
+        <div class="field"><label for="setOwner">署名 / 昵称</label><input id="setOwner" type="text" value="${esc(s.owner || "")}" placeholder="晚风" /></div>
+      </div>
+      <div class="row-2">
+        <div class="field"><label for="setRole">状态（名片上的小字）</label><input id="setRole" type="text" value="${esc(s.role || "")}" placeholder="在读 · infp" /></div>
+        <div class="field"><label for="setSince">建站时间</label><input id="setSince" type="date" value="${esc(s.since || "")}" /></div>
+      </div>
+      <div class="field">
+        <label for="setDesc">网站简介 <span class="field-tip">显示在「关于」页标题下面</span></label>
+        <textarea id="setDesc" rows="2" placeholder="观影笔记、生活碎片和随手写的随笔。">${esc(s.description || "")}</textarea>
+      </div>
+
+      <div class="admin-panel-head admin-settings-head"><b>关于页</b><span class="admin-hint">自我介绍里空一行可分段</span></div>
+      <div class="field">
+        <label for="setIntro">自我介绍</label>
+        <textarea id="setIntro" rows="5" placeholder="你好，我是……">${esc(s.intro || defaultIntro(s))}</textarea>
+      </div>
+      <div class="row-2">
+        <div class="field"><label for="setLikes">喜欢</label><input id="setLikes" type="text" value="${esc(s.likes || DEFAULT_LIKES)}" /></div>
+        <div class="field"><label for="setContact">联系</label><input id="setContact" type="text" value="${esc(s.contact || DEFAULT_CONTACT)}" /></div>
+      </div>
+
+      <div class="admin-panel-head admin-settings-head"><b>标签</b><span class="admin-hint">首页标签云与「标签数量」，用逗号分隔；全部删掉就不再显示</span></div>
+      <div class="field">
+        <label for="setTags">标签列表</label>
+        <input id="setTags" type="text" value="${esc((state.data.tags || []).join(", "))}" placeholder="悬疑, 综艺, 观影笔记" />
+      </div>
+
+      <div class="admin-actions">
+        <button class="btn btn-primary" data-act="save-settings" ${state.busy ? "disabled" : ""}>${state.busy ? "提交中…" : "保存并发布"}</button>
+        <button class="btn btn-ghost" data-act="reset-settings" ${state.busy ? "disabled" : ""}>还原</button>
+      </div>
     </div>`;
   }
 
@@ -585,6 +660,155 @@
     render();
   }
 
+  /* ---------------- 设置：头像与个人信息 ---------------- */
+
+  function loadImage(file) {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); resolve(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("image")); };
+      img.src = url;
+    });
+  }
+
+  function avatarDataUrl(img) {
+    const S = AVATAR_SIZE;
+    const canvas = document.createElement("canvas");
+    canvas.width = S;
+    canvas.height = S;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#f1ece4";
+    ctx.fillRect(0, 0, S, S);
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const side = Math.min(w, h);
+    const sx = (w - side) / 2;
+    const sy = (h - side) / 2;
+    ctx.drawImage(img, sx, sy, side, side, 0, 0, S, S);
+    return canvas.toDataURL("image/jpeg", 0.9);
+  }
+
+  async function pickAvatarFile(file) {
+    if (!/^image\//.test(file.type)) {
+      state.msg = { type: "err", text: "请选择图片文件（jpg / png / webp）。" };
+      render();
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      state.msg = { type: "err", text: "图片太大了（超过 8MB），换一张小一点的。" };
+      render();
+      return;
+    }
+    try {
+      const img = await loadImage(file);
+      state.avatarPreview = avatarDataUrl(img);
+      state.msg = { type: "ok", text: "图片已选好并裁成正方形，点「保存头像」上传。" };
+    } catch (e) {
+      state.msg = { type: "err", text: "这张图片打不开，换一张试试。" };
+    }
+    render();
+  }
+
+  async function doSaveAvatar() {
+    if (!state.avatarPreview) return;
+    const full = state.avatarPreview;
+    const b64 = full.slice(full.indexOf(",") + 1);
+    const path = "/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + AVATAR_PATH;
+    state.busy = true;
+    state.msg = null;
+    render();
+    try {
+      let sha = null;
+      try {
+        const cur = await gh("GET", path + "?ref=" + CFG.branch);
+        if (cur && cur.sha) sha = cur.sha;
+      } catch (e) {
+        if (e.status !== 404) throw e;
+      }
+      const body = { message: "更新头像", content: b64, branch: CFG.branch };
+      if (sha) body.sha = sha;
+      await gh("PUT", path, body);
+      state.data.site.avatar = AVATAR_PATH + "?v=" + Date.now().toString(36);
+      await publish("更新头像");
+      state.avatarPreview = null;
+      state.busy = false;
+      state.msg = { type: "ok", text: "头像已更新，约 1 分钟后线上生效。" };
+    } catch (err) {
+      state.busy = false;
+      state.msg = { type: "err", text: friendlyError(err) };
+    }
+    render();
+  }
+
+  async function doClearAvatar() {
+    const site = state.data.site;
+    const prev = site.avatar || "";
+    site.avatar = "";
+    state.busy = true;
+    state.msg = null;
+    render();
+    try {
+      await publish("移除头像");
+      state.busy = false;
+      state.avatarPreview = null;
+      state.msg = { type: "ok", text: "已改回文字头像，约 1 分钟后线上生效。" };
+    } catch (err) {
+      site.avatar = prev;
+      state.busy = false;
+      state.msg = { type: "err", text: friendlyError(err) };
+    }
+    render();
+  }
+
+  async function doSaveSettings() {
+    const g = (id) => { const el = document.getElementById(id); return el ? el.value : ""; };
+    if (!document.getElementById("setName")) return;
+    const name = g("setName").trim();
+    const owner = g("setOwner").trim();
+    if (!name || !owner) {
+      state.msg = { type: "err", text: "站点名和署名不能为空。" };
+      render();
+      return;
+    }
+    const since = g("setSince").trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(since)) {
+      state.msg = { type: "err", text: "请选择建站日期。" };
+      render();
+      return;
+    }
+    const tags = g("setTags").split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
+    const prevSite = Object.assign({}, state.data.site);
+    const prevTags = state.data.tags.slice();
+    state.data.site = Object.assign({}, state.data.site, {
+      name: name,
+      owner: owner,
+      role: g("setRole").trim(),
+      since: since,
+      description: g("setDesc").trim(),
+      avatar: g("setAvatar").trim(),
+      intro: g("setIntro").trim(),
+      likes: g("setLikes").trim(),
+      contact: g("setContact").trim()
+    });
+    state.data.tags = tags;
+    state.busy = true;
+    state.msg = null;
+    render();
+    try {
+      await publish("更新站点设置");
+      state.busy = false;
+      state.avatarPreview = null;
+      state.msg = { type: "ok", text: "设置已提交到 GitHub，约 1 分钟后线上生效。" };
+    } catch (err) {
+      state.data.site = prevSite;
+      state.data.tags = prevTags;
+      state.busy = false;
+      state.msg = { type: "err", text: friendlyError(err) };
+    }
+    render();
+  }
+
   function onClick(ev) {
     const el = ev.target.closest("[data-act]");
     if (!el || !root.contains(el)) return;
@@ -600,9 +824,24 @@
     if (act === "tab") {
       state.tab = el.dataset.tab;
       state.editing = null;
+      state.avatarPreview = null;
       state.msg = null;
       state.confirmPost = null;
       state.confirmNote = null;
+      render();
+      return;
+    }
+    if (act === "pick-avatar") {
+      const inp = document.getElementById("avatarFile");
+      if (inp) inp.click();
+      return;
+    }
+    if (act === "save-avatar") { if (!state.busy) doSaveAvatar(); return; }
+    if (act === "clear-avatar") { if (!state.busy) doClearAvatar(); return; }
+    if (act === "save-settings") { if (!state.busy) doSaveSettings(); return; }
+    if (act === "reset-settings") {
+      state.avatarPreview = null;
+      state.msg = null;
       render();
       return;
     }
@@ -673,6 +912,13 @@
     }
   }
 
+  function onChange(ev) {
+    const t = ev.target;
+    if (t && t.id === "avatarFile" && t.files && t.files[0]) {
+      pickAvatarFile(t.files[0]);
+    }
+  }
+
   function AdminView(app) {
     state = freshState();
     root = document.createElement("div");
@@ -680,6 +926,7 @@
     root.id = "adminRoot";
     root.addEventListener("click", onClick);
     root.addEventListener("keydown", onKeydown);
+    root.addEventListener("change", onChange);
     app.innerHTML = `<div class="page-head">
       <div class="page-kicker">ADMIN</div>
       <h1 class="page-title">写作后台</h1>
