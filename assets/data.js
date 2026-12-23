@@ -4,7 +4,7 @@ const SITE = {
   "role": "在读 · infp",
   "since": "2026-08-01",
   "description": "观影笔记、生活碎片和随手写的随笔。",
-  "avatar": "assets/images/avatar.png?v=mxzhcqa5",
+  "avatar": "assets/images/avatar.png?v=mxzhd2l0",
   "likes": "悬疑 · 综艺 · 夜里写字",
   "contact": "邮箱 / GitHub（待补充）",
   "intro": "你好，我是晚风。这个站点从 2026-08-01 开始，用来放我的观影笔记、生活碎片和随手写的随笔。\n\n喜欢悬疑，也喜欢综艺。喜欢夜里看片，白天写点东西。这里不追求更新频率，只记录当下真实在想的事。"
