@@ -2,12 +2,12 @@ const SITE = {
   "name": "晚风小站",
   "owner": "晚风",
   "role": "在读 · infp",
-  "since": "2026-08-01",
-  "description": "观影笔记、生活碎片和随手写的随笔。",
+  "since": "2026-09-15",
+  "description": "嵌入式工程师vlog、观影笔记、生活碎片和随手写的随笔",
   "avatar": "assets/images/avatar.png?v=mxzhes81",
-  "likes": "悬疑 · 综艺 · 夜里写字",
-  "contact": "邮箱 / GitHub（待补充）",
-  "intro": "你好，我是晚风。这个站点从 2026-08-01 开始，用来放我的观影笔记、生活碎片和随手写的随笔。\n\n喜欢悬疑，也喜欢综艺。喜欢夜里看片，白天写点东西。这里不追求更新频率，只记录当下真实在想的事。"
+  "likes": "王俊凯",
+  "contact": "2962639696@qq.com",
+  "intro": "喜欢周杰伦、喜欢看演唱会、精神洁癖强"
 };
 
 const TRACK = {
@@ -36,4 +36,4 @@ const POSTS = [
 const NOTES = [
 ];
 
-const TAGS = ["悬疑","综艺","观影笔记","生活碎片","随笔","片单"];
+const TAGS = ["高智 阳光"];
