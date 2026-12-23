@@ -36,7 +36,7 @@ python -m http.server 8910
 | 文章 | `POSTS` 数组 | 在数组**最前面**加一个 `{ ... }` 就是新增；删掉整段就是删除 |
 | 随笔 | `NOTES` 数组 | 只有 `date` 和 `text` 两个字段 |
 | 标签 | `TAGS` 数组 | 增删标签名 |
-| 站点信息 | `SITE` 对象 | 站名、署名、状态、建站时间 |
+| 站点信息 | `SITE` 对象 | `name` 站名、`owner` 署名、`role` 状态、`since` 建站时间、`description` 简介、`avatar` 头像图片路径（留空显示署名末字）、`intro` 关于页自我介绍（空行分段）、`likes` 喜欢、`contact` 联系 |
 | 播放器 | `TRACK` 对象 | 填 `src` 指向 `assets/music/xxx.mp3` 即可播放 |
 
 一篇文章的字段：
@@ -62,7 +62,7 @@ python -m http.server 8910
 站点自带一个纯前端的写作后台：打开 `https://<你的用户名>.github.io/wanfeng-blog/#/admin`（或点页脚右下角的「写作后台」）。
 
 - **登录**：粘贴一个只授权本仓库的 GitHub Fine-grained token（Repository access 选 `wanfeng-blog`，Permissions → Contents 设为 **Read and write**）。令牌只保存在当前浏览器的 localStorage（键名 `wx-gh-token`），不会上传到别处。
-- **能做什么**：文章的新建 / 编辑 / 删除、随笔的新增 / 删除；正文用纯文本写（空行分段、`## ` 小标题、`- ` 列表项、`**加粗**`），可点「预览效果」；保存后通过 GitHub API 提交 `assets/data.js`，约 1 分钟后线上生效。
+- **能做什么**：文章的新建 / 编辑 / 删除、随笔的新增 / 删除；**「设置」标签页**：改站点名、署名、状态、建站时间、简介、关于页自我介绍 / 喜欢 / 联系、标签列表，并上传头像（浏览器里裁成 256×256 正方形并压缩，提交到 `assets/images/avatar.png`，`SITE.avatar` 自动写入带版本参数的路径）；正文用纯文本写（空行分段、`## ` 小标题、`- ` 列表项、`**加粗**`），可点「预览效果」；保存后通过 GitHub API 提交 `assets/data.js`，约 1 分钟后线上生效。
 - **原理**：`assets/admin.js` 读取 `assets/data.js` → 解析成数据 → 表单编辑 → 重新生成文件内容 → 调用 GitHub Contents API 提交。仓库地址在 `admin.js` 顶部的 `CFG` 里（`owner / repo / branch / path`）。
 - **安全**：没有令牌的人打开 `#/admin` 只能看到一个连接页，改不了任何东西；访客始终只读。令牌建议设置过期时间，丢了随时在 GitHub 撤销。
 - **换设备**：令牌不会同步，换电脑或清浏览器数据后重新粘贴一次即可。
