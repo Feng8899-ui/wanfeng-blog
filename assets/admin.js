@@ -135,9 +135,27 @@
     return out.join("\n");
   }
 
-  /* 纯文本 -> 文章 HTML（空行分段；## 小标题；- 列表；**加粗**） */
+  /* 图片：正文里独立一行 ![](地址) 或 ![图注](地址) 会渲染成 <figure>；行内也支持 */
+  const IMG_LINE = /^!\[([^\]]*)\]\(([^)\s]+)\)$/;
+  const IMG_SRC_OK = /^(https?:\/\/|assets\/|\.?\/)/i;
+
+  // alt / src 需已转义
+  function imgHTML(altEsc, srcEsc) {
+    const src = String(srcEsc || "").trim();
+    if (!IMG_SRC_OK.test(src)) return "";
+    return `<img src="${src}" alt="${String(altEsc || "").trim()}" loading="lazy" decoding="async">`;
+  }
+
+  function imgMdPreview(text) {
+    return String(text || "").replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt) =>
+      alt.trim() ? "［图片：" + alt.trim() + "］" : "［图片］");
+  }
+
+  /* 纯文本 -> 文章 HTML（空行分段；## 小标题；- 列表；**加粗**；图片） */
   function inlineMd(s) {
-    return esc(s).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    return esc(s)
+      .replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>")
+      .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt, src) => imgHTML(alt, src) || m);
   }
 
   function textToHtml(text) {
@@ -159,7 +177,16 @@
     lines.forEach((raw) => {
       const line = raw.trim();
       if (!line) { flushPara(); flushList(); return; }
-      if (/^##\s+/.test(line)) {
+      const img = line.match(IMG_LINE);
+      if (img) {
+        flushPara(); flushList();
+        const tag = imgHTML(esc(img[1]), esc(img[2]));
+        if (tag) {
+          out.push(`<figure class="article-figure">${tag}${img[1].trim() ? `<figcaption>${esc(img[1].trim())}</figcaption>` : ""}</figure>`);
+        } else {
+          out.push("<p>" + inlineMd(line) + "</p>");
+        }
+      } else if (/^##\s+/.test(line)) {
         flushPara(); flushList();
         out.push("<h3>" + inlineMd(line.replace(/^##\s+/, "")) + "</h3>");
       } else if (/^[-*]\s+/.test(line)) {
@@ -174,9 +201,30 @@
     return out.join("\n");
   }
 
+  function htmlAttr(tag, name) {
+    const re = new RegExp("\\b" + name + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')", "i");
+    const m = String(tag || "").match(re);
+    if (!m) return "";
+    const v = m[1] != null ? m[1] : m[2];
+    return String(v).replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&amp;/g, "&");
+  }
+
+  function imgTagToMd(tag) {
+    const src = htmlAttr(tag, "src");
+    if (!src) return "";
+    return "![" + htmlAttr(tag, "alt") + "](" + src + ")";
+  }
+
   /* 文章 HTML -> 可编辑纯文本 */
   function htmlToText(html) {
     let s = String(html || "");
+    s = s.replace(/<figure[^>]*>([\s\S]*?)<\/figure>/gi, (m, inner) => {
+      const tag = inner.match(/<img\b[^>]*>/i);
+      const md = tag ? imgTagToMd(tag[0]) : "";
+      return md ? "\n\n" + md + "\n\n" : "";
+    });
+    // 剩下的 <img> 都在段落里，按行内图片还原（不拆段）
+    s = s.replace(/<img\b[^>]*>/gi, (m) => imgTagToMd(m));
     s = s.replace(/<h3[^>]*>([\s\S]*?)<\/h3>/gi, (m, t) => "\n\n## " + t.trim() + "\n\n");
     s = s.replace(/<li[^>]*>([\s\S]*?)<\/li>/gi, (m, t) => "\n- " + t.trim());
     s = s.replace(/<br\s*\/?>/gi, "\n");
@@ -227,7 +275,7 @@
 
   const Core = {
     parseData, serialize, textToHtml, htmlToText, b64encode, b64decode,
-    genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText
+    genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview
   };
   if (typeof G.AdminCore === "undefined") G.AdminCore = Core;
 
@@ -435,6 +483,11 @@
       </div>
       <div class="field">
         <label for="fBody">正文 <span class="field-tip">空行分段 · <code>## </code>小标题 · <code>- </code>列表项 · <code>**加粗**</code></span></label>
+        <div class="editor-tools">
+          <input id="bodyImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+          <button type="button" class="btn btn-ghost btn-sm" data-act="pick-body-image" ${state.busy ? "disabled" : ""}>＋ 插入图片</button>
+          <span class="admin-hint" id="imgHint">图片会上传到仓库 assets/images/posts/ 并插入到光标处；也可以直接粘贴截图或把图片拖进来。在方括号里写说明会显示成图注。</span>
+        </div>
         <textarea id="fBody" class="mono" rows="15" placeholder="在这里写正文……">${esc(e.body)}</textarea>
       </div>
       <div class="admin-actions">
@@ -451,7 +504,7 @@
     const rows = d.notes.map((n, i) => `<div class="admin-row">
       <div class="admin-row-main">
         <span class="admin-note-date">${esc(n.date)}</span>
-        <p>${esc(n.text)}</p>
+        <p>${esc(imgMdPreview(n.text))}</p>
       </div>
       <div class="admin-row-actions">
         <button class="btn btn-danger btn-sm${state.confirmNote === i ? " confirming" : ""}" data-act="delete-note" data-idx="${i}">${state.confirmNote === i ? "确认删除？" : "删除"}</button>
@@ -466,6 +519,11 @@
         </div>
         <div class="field">
           <label for="noteText">内容</label>
+          <div class="editor-tools">
+            <input id="noteImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
+            <button type="button" class="btn btn-ghost btn-sm" data-act="pick-note-image" ${state.busy ? "disabled" : ""}>＋ 插入图片</button>
+            <span class="admin-hint" id="imgHint">图片会上传到仓库 assets/images/posts/ 并插入到光标处；也可以直接粘贴截图或把图片拖进来。</span>
+          </div>
           <textarea id="noteText" rows="3" placeholder="想到就写一句……"></textarea>
         </div>
       </div>
@@ -701,6 +759,181 @@
     render();
   }
 
+  /* ---------------- 正文 / 随笔：插入图片（上传到仓库 assets/images/posts/） ---------------- */
+
+  const UPLOAD_DIR = "assets/images/posts";
+  const MAX_IMG_EDGE = 1600;
+
+  function fileToDataUrl(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || ""));
+      r.onerror = () => reject(new Error("读取图片失败，换一张试试。"));
+      r.readAsDataURL(file);
+    });
+  }
+
+  // 压到最长边 1600px：截图（png）尽量保留清晰度，照片 / 大图转 jpg
+  async function prepareImage(file) {
+    if (!/^image\//.test(file.type || "")) throw new Error("只支持图片文件（jpg / png / webp / gif）。");
+    if (file.size > 20 * 1024 * 1024) throw new Error("图片太大了（超过 20MB），换一张小一点的。");
+    if (file.type === "image/gif") {
+      if (file.size > 6 * 1024 * 1024) throw new Error("GIF 太大了（超过 6MB），换一张小一点的。");
+      return { dataUrl: await fileToDataUrl(file), ext: "gif" };
+    }
+    let img;
+    try { img = await loadImage(file); } catch (e) { throw new Error("这张图片打不开，换一张试试。"); }
+    const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
+    if (!w || !h) throw new Error("这张图片打不开，换一张试试。");
+    const scale = Math.min(1, MAX_IMG_EDGE / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = cw;
+    canvas.height = ch;
+    const ctx = canvas.getContext("2d");
+    if (file.type === "image/png") {
+      ctx.drawImage(img, 0, 0, cw, ch);
+      const png = canvas.toDataURL("image/png");
+      if (png.length <= 1600 * 1024) return { dataUrl: png, ext: "png" };
+    }
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(img, 0, 0, cw, ch);
+    let q = 0.86, out = canvas.toDataURL("image/jpeg", q);
+    while (out.length > 1500 * 1024 && q > 0.5) { q -= 0.1; out = canvas.toDataURL("image/jpeg", q); }
+    return { dataUrl: out, ext: "jpg" };
+  }
+
+  async function uploadImage(file) {
+    const prepared = await prepareImage(file);
+    const dataUrl = prepared.dataUrl;
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    const name = "img-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" +
+      Date.now().toString(36) + Math.random().toString(36).slice(2, 5) + "." + prepared.ext;
+    const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    await gh("PUT", "/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + UPLOAD_DIR + "/" + name, {
+      message: "上传图片：" + name,
+      content: b64,
+      branch: CFG.branch
+    });
+    return UPLOAD_DIR + "/" + name;
+  }
+
+  // 把 ![](地址) 作为独立一段插到光标处（前后各留空行）
+  function insertBlockAtCursor(ta, snippet) {
+    if (!ta) return;
+    const val = ta.value;
+    const start = typeof ta.selectionStart === "number" ? ta.selectionStart : val.length;
+    const end = typeof ta.selectionEnd === "number" ? ta.selectionEnd : val.length;
+    const before = val.slice(0, start);
+    const after = val.slice(end);
+    let pre = "", post = "";
+    if (before) pre = /\n\s*\n$/.test(before) ? "" : (/\n$/.test(before) ? "\n" : "\n\n");
+    if (after) post = /^\n\s*\n/.test(after) ? "" : (/^\n/.test(after) ? "\n" : "\n\n");
+    ta.value = before + pre + snippet + post + after;
+    const pos = before.length + pre.length + snippet.length;
+    try { ta.focus(); ta.setSelectionRange(pos, pos); } catch (e) {}
+  }
+
+  function setImgHint(text, type) {
+    const el = document.getElementById("imgHint");
+    if (!el) return;
+    el.textContent = text;
+    el.className = "admin-hint" + (type ? " is-" + type : "");
+  }
+
+  async function handleImageFiles(files, targetId, kind) {
+    const ta = document.getElementById(targetId);
+    if (!ta) return;
+    const list = Array.from(files || []).filter((f) => f && /^image\//.test(f.type || ""));
+    if (!list.length) { setImgHint("只支持图片文件（jpg / png / webp / gif）。", "err"); return; }
+    if (state.busy) return;
+    const btn = root ? root.querySelector('[data-act="' + (kind === "post" ? "pick-body-image" : "pick-note-image") + '"]') : null;
+    const oldLabel = btn ? btn.textContent : "";
+    state.busy = true;
+    if (btn) { btn.disabled = true; btn.textContent = "上传中…"; }
+    let done = 0;
+    try {
+      for (let i = 0; i < list.length; i++) {
+        setImgHint("正在上传第 " + (i + 1) + " / " + list.length + " 张图片…");
+        const url = await uploadImage(list[i]);
+        insertBlockAtCursor(ta, "![](" + url + ")");
+        done++;
+      }
+      if (kind === "post" && state.editing) state.editing.body = ta.value;
+      setImgHint("已插入 " + done + " 张图片。在方括号里写上说明会显示成图注；保存并发布后线上可见。", "ok");
+    } catch (err) {
+      const msg = err && !err.status && !err.network ? err.message : friendlyError(err);
+      setImgHint((done ? "已插入 " + done + " 张，后面的图片上传失败：" : "") + msg, "err");
+      if (kind === "post" && state.editing) state.editing.body = ta.value;
+    }
+    if (btn) { btn.disabled = false; btn.textContent = oldLabel || "＋ 插入图片"; }
+    state.busy = false;
+  }
+
+  function targetKind(t) {
+    if (!t || !t.id) return "";
+    if (t.id === "fBody") return "post";
+    if (t.id === "noteText") return "note";
+    return "";
+  }
+
+  function imageFilesOf(ev) {
+    const cd = ev.clipboardData;
+    const files = [];
+    if (!cd) return files;
+    if (cd.items && cd.items.length) {
+      for (let i = 0; i < cd.items.length; i++) {
+        const it = cd.items[i];
+        if (it.kind === "file" && /^image\//.test(it.type || "")) {
+          const f = it.getAsFile();
+          if (f) files.push(f);
+        }
+      }
+    } else if (cd.files) {
+      for (let i = 0; i < cd.files.length; i++) {
+        if (/^image\//.test(cd.files[i].type || "")) files.push(cd.files[i]);
+      }
+    }
+    return files;
+  }
+
+  function onPaste(ev) {
+    const kind = targetKind(ev.target);
+    if (!kind) return;
+    const files = imageFilesOf(ev);
+    if (!files.length) return;
+    ev.preventDefault();
+    handleImageFiles(files, ev.target.id, kind);
+  }
+
+  function onDragOver(ev) {
+    const kind = targetKind(ev.target);
+    if (!kind) return;
+    const dt = ev.dataTransfer;
+    if (!dt || !dt.types) return;
+    const hasFile = Array.prototype.indexOf.call(dt.types, "Files") >= 0;
+    if (!hasFile) return;
+    ev.preventDefault();
+    dt.dropEffect = "copy";
+    ev.target.classList.add("drop-target");
+  }
+
+  function onDragLeave(ev) {
+    if (targetKind(ev.target)) ev.target.classList.remove("drop-target");
+  }
+
+  function onDrop(ev) {
+    const kind = targetKind(ev.target);
+    if (!kind) return;
+    const files = ev.dataTransfer && ev.dataTransfer.files;
+    ev.target.classList.remove("drop-target");
+    if (!files || !files.length) return;
+    ev.preventDefault();
+    handleImageFiles(files, ev.target.id, kind);
+  }
+
   /* ---------------- 设置：头像与个人信息 ---------------- */
 
   function loadImage(file) {
@@ -897,6 +1130,16 @@
       if (inp) inp.click();
       return;
     }
+    if (act === "pick-body-image") {
+      const inp = document.getElementById("bodyImageFile");
+      if (inp) inp.click();
+      return;
+    }
+    if (act === "pick-note-image") {
+      const inp = document.getElementById("noteImageFile");
+      if (inp) inp.click();
+      return;
+    }
     if (act === "save-avatar") { if (!state.busy) doSaveAvatar(); return; }
     if (act === "clear-avatar") { if (!state.busy) doClearAvatar(); return; }
     if (act === "save-settings") { if (!state.busy) doSaveSettings(); return; }
@@ -930,6 +1173,7 @@
       if (!box || !body) return;
       if (box.hidden) {
         box.innerHTML = textToHtml(body.value) || `<p class="admin-empty">还没有正文内容</p>`;
+        box.classList.add("article-body");
         box.hidden = false;
         el.textContent = "收起预览";
       } else {
@@ -977,6 +1221,19 @@
     const t = ev.target;
     if (t && t.id === "avatarFile" && t.files && t.files[0]) {
       pickAvatarFile(t.files[0]);
+      return;
+    }
+    if (t && t.id === "bodyImageFile" && t.files && t.files.length) {
+      const files = Array.from(t.files);
+      t.value = "";
+      handleImageFiles(files, "fBody", "post");
+      return;
+    }
+    if (t && t.id === "noteImageFile" && t.files && t.files.length) {
+      const files = Array.from(t.files);
+      t.value = "";
+      handleImageFiles(files, "noteText", "note");
+      return;
     }
   }
 
@@ -988,6 +1245,10 @@
     root.addEventListener("click", onClick);
     root.addEventListener("keydown", onKeydown);
     root.addEventListener("change", onChange);
+    root.addEventListener("paste", onPaste);
+    root.addEventListener("dragover", onDragOver);
+    root.addEventListener("dragleave", onDragLeave);
+    root.addEventListener("drop", onDrop);
     app.innerHTML = `<div class="page-head">
       <div class="page-kicker">ADMIN</div>
       <h1 class="page-title">写作后台</h1>
