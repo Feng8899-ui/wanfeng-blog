@@ -69,6 +69,200 @@
     return [{ title: TRACK.title, artist: TRACK.artist, total: TRACK.total || "", src: TRACK.src || "" }];
   }
 
+  /* ---------------- 技术栈：根据文章 / 随笔内容自动生成 ---------------- */
+
+  // 词表：label 显示名，text 图标里的短字，aliases 命中写法（不区分大小写），loose 允许后接字母数字（如 stm32f103）
+  const TECH_TERMS = [
+    { label: "STM32", text: "STM", bg: "#0b6fb8", aliases: ["stm32", "cubemx"], loose: true },
+    { label: "单片机", text: "MCU", bg: "#137a8a", aliases: ["单片机", "mcu", "51单片机", "51 单片机", "stc89c52", "stc15"] },
+    { label: "嵌入式", text: "EMB", bg: "#1d6f5f", aliases: ["嵌入式", "embedded"] },
+    { label: "C语言", text: "C", bg: "#5c6bc0", aliases: ["c语言", "c 语言"] },
+    { label: "C++", text: "C++", bg: "#00599c", aliases: ["c++", "cpp"], loose: true },
+    { label: "Python", text: "Py", bg: "#3776ab", aliases: ["python", "python3"] },
+    { label: "Java", text: "J", bg: "#b07219", aliases: ["java"] },
+    { label: "JavaScript", text: "JS", bg: "#e8c21a", fg: "#3a2f00", aliases: ["javascript", "js", "ecmascript"] },
+    { label: "TypeScript", text: "TS", bg: "#3178c6", aliases: ["typescript", "ts"] },
+    { label: "HTML", text: "H5", bg: "#e34f26", aliases: ["html", "html5"] },
+    { label: "CSS", text: "CSS", bg: "#264de4", aliases: ["css", "css3", "scss", "sass", "tailwind"] },
+    { label: "Vue", text: "V", bg: "#42b883", aliases: ["vue", "vue2", "vue3", "vue.js", "vuejs"] },
+    { label: "React", text: "R", bg: "#1496b8", aliases: ["react", "reactjs", "react native", "jsx"] },
+    { label: "Node.js", text: "N", bg: "#339933", aliases: ["node.js", "nodejs", "node"] },
+    { label: "小程序", text: "MP", bg: "#0a9c52", aliases: ["小程序", "微信开发者工具", "miniprogram", "wxml", "wxss"] },
+    { label: "Flutter", text: "F", bg: "#02569b", aliases: ["flutter", "dart"] },
+    { label: "Android", text: "A", bg: "#3a9d5d", aliases: ["android", "安卓"] },
+    { label: "Linux", text: "L", bg: "#3b3f46", aliases: ["linux", "ubuntu", "debian", "centos", "树莓派"] },
+    { label: "Git", text: "G", bg: "#f05033", aliases: ["git", "github", "gitee"] },
+    { label: "Docker", text: "D", bg: "#2496ed", aliases: ["docker"] },
+    { label: "MySQL", text: "My", bg: "#0b6a7f", aliases: ["mysql"] },
+    { label: "Redis", text: "R", bg: "#d82c20", aliases: ["redis"] },
+    { label: "SQL", text: "SQL", bg: "#c77a00", aliases: ["sql", "sqlite", "postgres", "postgresql"] },
+    { label: "MongoDB", text: "M", bg: "#2f9e44", aliases: ["mongodb", "mongo"] },
+    { label: "FreeRTOS", text: "RT", bg: "#2f7d5b", aliases: ["freertos", "rtos", "rt-thread", "rtthread", "ucos"] },
+    { label: "LVGL", text: "LV", bg: "#6a4c93", aliases: ["lvgl", "gui guider"] },
+    { label: "Qt", text: "Qt", bg: "#41cd52", fg: "#0b2f12", aliases: ["qt", "qt creator"] },
+    { label: "ESP32", text: "ESP", bg: "#7b3fa0", aliases: ["esp32", "esp8266"], loose: true },
+    { label: "通信协议", text: "COM", bg: "#4b6b8a", aliases: ["uart", "i2c", "spi", "modbus", "can总线", "串口", "rs485", "rs232", "mqtt", "通信协议"] },
+    { label: "PCB", text: "PCB", bg: "#1f8a70", aliases: ["pcb", "立创eda", "altium", "嘉立创"] },
+    { label: "FPGA", text: "FP", bg: "#5b4b8a", aliases: ["fpga", "verilog", "vhdl"] },
+    { label: "物联网", text: "IoT", bg: "#2b8a9e", aliases: ["物联网", "iot"] },
+    { label: "算法", text: "ALG", bg: "#a67c52", aliases: ["算法", "leetcode", "力扣", "数据结构"] },
+    { label: "AI", text: "AI", bg: "#6d28d9", aliases: ["ai", "人工智能", "机器学习", "深度学习", "神经网络", "大模型", "llm", "aigc", "chatgpt", "deepseek"] },
+    { label: "PyTorch", text: "PT", bg: "#ee4c2c", aliases: ["pytorch", "torch"] },
+    { label: "数据分析", text: "DA", bg: "#0e7490", aliases: ["数据分析", "pandas", "numpy", "jupyter", "爬虫", "matplotlib"] },
+    { label: "MATLAB", text: "Mat", bg: "#e16737", aliases: ["matlab", "simulink"] },
+    { label: "Shell", text: "SH", bg: "#4eaa25", aliases: ["shell", "bash", "zsh", "powershell", "命令行"] },
+    { label: "Nginx", text: "Nx", bg: "#009639", aliases: ["nginx"] },
+    { label: "Go", text: "Go", bg: "#0a8fb0", aliases: ["golang", "go语言", "go 语言"] },
+    { label: "Rust", text: "Rs", bg: "#b7410e", aliases: ["rust", "rustlang"] },
+    { label: "C#", text: "C#", bg: "#68217a", aliases: ["c#", "csharp"], loose: true },
+    { label: "Markdown", text: "MD", bg: "#4a5568", aliases: ["markdown"] },
+    { label: "剪映", text: "剪", bg: "#1f2937", aliases: ["剪映", "capcut"] },
+    { label: "Premiere", text: "Pr", bg: "#9999ff", fg: "#1b1b4b", aliases: ["premiere"] },
+    { label: "Photoshop", text: "Ps", bg: "#001e36", fg: "#31a8ff", aliases: ["photoshop"] },
+    { label: "Figma", text: "F", bg: "#f24e1e", aliases: ["figma"] }
+  ];
+
+  const MAX_SKILLS = 8;
+  const TECH_LOWER = TECH_TERMS.map((t) => Object.assign({}, t, {
+    aliases: (t.aliases || []).map((a) => String(a).toLowerCase()).filter(Boolean)
+  }));
+
+  function plainText(html) {
+    return String(html || "")
+      .replace(/<[^>]*>/g, " ")
+      .replace(/&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;/gi, "'")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  // 在已小写的文本里数某个词出现几次（ASCII 词按词边界校验；重叠写法只算一次），并把命中的写法记到 aliasTally
+  function scanTerm(lowerText, term, aliasTally) {
+    const ranges = [];
+    term.aliases.forEach((a, ai) => {
+      let idx = 0;
+      while (idx <= lowerText.length) {
+        const i = lowerText.indexOf(a, idx);
+        if (i < 0) break;
+        const end = i + a.length;
+        const before = i > 0 ? lowerText.charAt(i - 1) : "";
+        const after = end < lowerText.length ? lowerText.charAt(end) : "";
+        const okBefore = !/^[a-z0-9]/.test(a) || !/[a-z0-9_]/.test(before);
+        const okAfter = term.loose || !/[a-z0-9]$/.test(a) || !/[a-z0-9_]/.test(after);
+        if (okBefore && okAfter) ranges.push([i, end, ai]);
+        idx = i + a.length;
+      }
+    });
+    if (!ranges.length) return 0;
+    ranges.sort((x, y) => x[0] - y[0] || y[1] - x[1]);
+    let count = 0, curEnd = -1, best = -1;
+    const flush = () => { if (best >= 0 && aliasTally) aliasTally[best] = (aliasTally[best] || 0) + 1; };
+    ranges.forEach((r) => {
+      if (r[0] >= curEnd) {
+        flush();
+        count++;
+        curEnd = r[1];
+        best = r[2];
+      } else if (r[1] > curEnd) {
+        curEnd = r[1];
+        if (best < 0) best = r[2];
+      }
+    });
+    flush();
+    return count;
+  }
+
+  function deriveSkills(posts, notes) {
+    const postList = Array.isArray(posts) ? posts : [];
+    const noteList = Array.isArray(notes) ? notes : [];
+    const docs = [];
+    postList.forEach((p) => {
+      docs.push({ isPost: true, fields: [
+        { text: String(p.title || "").toLowerCase(), weight: 3 },
+        { text: (Array.isArray(p.tags) ? p.tags : []).join(" ").toLowerCase(), weight: 3 },
+        { text: String(p.excerpt || "").toLowerCase(), weight: 2 },
+        { text: plainText(p.content).toLowerCase(), weight: 1 }
+      ] });
+    });
+    noteList.forEach((n) => {
+      docs.push({ isPost: false, fields: [
+        { text: String(n.text || "").toLowerCase(), weight: 2 }
+      ] });
+    });
+    const found = [];
+    TECH_LOWER.forEach((term) => {
+      const aliasTally = {};
+      let score = 0, mentions = 0, postsHit = 0, notesHit = 0;
+      docs.forEach((doc) => {
+        let docMentions = 0, docScore = 0;
+        doc.fields.forEach((f) => {
+          if (!f.text) return;
+          const c = scanTerm(f.text, term, aliasTally);
+          if (c > 0) {
+            docMentions += c;
+            docScore += f.weight * Math.min(c, 3);
+          }
+        });
+        if (docMentions > 0) {
+          mentions += docMentions;
+          score += docScore;
+          if (doc.isPost) postsHit++; else notesHit++;
+        }
+      });
+      if (score <= 0) return;
+      let bestAi = 0, bestCount = -1;
+      Object.keys(aliasTally).forEach((k) => {
+        if (aliasTally[k] > bestCount) { bestCount = aliasTally[k]; bestAi = Number(k); }
+      });
+      found.push({
+        label: term.label, text: term.text, bg: term.bg, fg: term.fg || "",
+        query: term.aliases[bestAi] || term.label,
+        terms: Object.keys(aliasTally)
+          .sort((a, b) => aliasTally[b] - aliasTally[a])
+          .map((k) => term.aliases[Number(k)]).filter(Boolean),
+        score, mentions, posts: postsHit, notes: notesHit, docs: postsHit + notesHit,
+        order: found.length
+      });
+    });
+    found.sort((a, b) => b.score - a.score || b.docs - a.docs || a.order - b.order);
+    return found.slice(0, MAX_SKILLS);
+  }
+
+  function skillTitle(s) {
+    const where = [];
+    if (s.posts) where.push(s.posts + " 篇文章");
+    if (s.notes) where.push(s.notes + " 条随笔");
+    return "在 " + where.join("、") + "里提到，共 " + s.mentions + " 次 · 点击搜索";
+  }
+
+  function skillsCardHTML() {
+    const skills = deriveSkills(POSTS, NOTES);
+    const postCount = POSTS.length, noteCount = NOTES.length;
+    let body;
+    if (skills.length) {
+      body = `<div class="skill-grid">${skills.map((s) => `
+        <button type="button" class="skill-item" data-skill="${esc(s.label)}" data-terms="${esc(s.terms.join(" "))}" title="${esc(skillTitle(s))}">
+          <span class="skill-icon${s.text.length > 2 ? " skill-icon-sm" : ""}" style="background:${esc(s.bg)}${s.fg ? `;color:${esc(s.fg)}` : ""}">${esc(s.text)}</span>
+          <span class="skill-name">${esc(s.label)}</span>
+        </button>`).join("")}</div>
+        <div class="skill-foot">根据已写的 ${postCount} 篇文章、${noteCount} 条随笔自动整理</div>`;
+    } else {
+      const hasContent = postCount + noteCount > 0;
+      body = `<div class="skill-empty">
+        <b>${hasContent ? "还没有识别到技术关键词" : "还没有可整理的内容"}</b>
+        <span>${hasContent ? "在文章里写到 STM32、Python、Git 等词，这里会自动出现。" : "写下技术笔记，提到 STM32、Python、Git 等词，这里会自动生成你的技术栈。"}</span>
+      </div>`;
+    }
+    return `<section class="card skill-card">
+          <div class="skill-head"><h3 class="card-title">技术栈</h3><span class="skill-auto" title="根据你写的文章和随笔自动生成，不需要手动维护">自动生成</span></div>
+          ${body}
+        </section>`;
+  }
+
   function collectionLabel(playlist) {
     const names = [];
     playlist.forEach((s) => {
@@ -117,10 +311,7 @@
           <div class="player-hint" id="playerHint" hidden></div>
           <audio id="bgAudio"${now.src ? ` src="${esc(now.src)}"` : ""} preload="metadata"></audio>
         </section>
-        <section class="card">
-          <h3 class="card-title">技术栈</h3>
-          <div class="skill-grid">${SKILLS.map((s) => `<div class="skill-item"><span class="skill-icon" style="background:${s.bg}">${s.text}</span><span>${s.label}</span></div>`).join("")}</div>
-        </section>
+        ${skillsCardHTML()}
       </aside>
       <section class="col col-mid">
         <button class="searchbar" id="homeSearch">
@@ -151,6 +342,9 @@
     </div>`;
     document.getElementById("homeSearch").addEventListener("click", openSearch);
     app.querySelectorAll("[data-tag]").forEach((b) => b.addEventListener("click", () => openSearch(b.dataset.tag)));
+    app.querySelectorAll("[data-skill]").forEach((b) => b.addEventListener("click", () => {
+      openSearch({ label: b.dataset.skill, terms: String(b.dataset.terms || "").split(/\s+/).filter(Boolean) });
+    }));
     bindPlayer();
   }
 
@@ -309,11 +503,24 @@
     window.scrollTo({ top: 0, behavior: "instant" });
   }
 
+  let searchTerms = null; // 从技术栈点进来时：按同组的多个写法一起匹配
+
+  function searchableText(p) {
+    return (p.title + " " + p.excerpt + " " + p.category + " " + p.tags.join(" ") + " " + plainText(p.content)).toLowerCase();
+  }
+
   function runSearch(q) {
-    const query = q.trim().toLowerCase();
-    if (!query) { results.innerHTML = `<div class="search-empty">输入关键词，搜索标题、标签和内容摘要。</div>`; return; }
-    const hits = POSTS.filter((p) => (p.title + p.excerpt + p.category + p.tags.join(" ")).toLowerCase().includes(query));
-    const noteHits = NOTES.filter((n) => n.text.toLowerCase().includes(query));
+    const query = String(q || "").trim().toLowerCase();
+    const terms = searchTerms && searchTerms.length ? searchTerms : null;
+    if (!query && !terms) { results.innerHTML = `<div class="search-empty">输入关键词，搜索标题、标签和正文。</div>`; return; }
+    let hits, noteHits;
+    if (terms) {
+      hits = POSTS.filter((p) => { const t = searchableText(p); return terms.some((w) => t.includes(w)); });
+      noteHits = NOTES.filter((n) => { const t = String(n.text || "").toLowerCase(); return terms.some((w) => t.includes(w)); });
+    } else {
+      hits = POSTS.filter((p) => searchableText(p).includes(query));
+      noteHits = NOTES.filter((n) => String(n.text || "").toLowerCase().includes(query));
+    }
     if (!hits.length && !noteHits.length) { results.innerHTML = `<div class="search-empty">没有命中「${esc(q)}」，换个更短的词试试。</div>`; return; }
     results.innerHTML = hits.map((p) => `<a class="search-item" href="#/post/${p.id}"><b>${esc(p.title)}</b><span>${fmt(p.date)} · ${esc(p.category)} · ${esc(p.excerpt)}</span></a>`).join("") +
       noteHits.map((n) => `<div class="search-item"><b>随笔 · ${fmt(n.date)}</b><span>${esc(n.text)}</span></div>`).join("");
@@ -322,16 +529,22 @@
 
   function openSearch(prefill) {
     modal.hidden = false;
-    input.value = typeof prefill === "string" ? prefill : "";
+    if (prefill && typeof prefill === "object") {
+      searchTerms = (prefill.terms || []).map((s) => String(s).toLowerCase()).filter(Boolean);
+      input.value = prefill.label || "";
+    } else {
+      searchTerms = null;
+      input.value = typeof prefill === "string" ? prefill : "";
+    }
     runSearch(input.value);
     setTimeout(() => input.focus(), 0);
   }
-  function closeSearch() { modal.hidden = true; }
+  function closeSearch() { modal.hidden = true; searchTerms = null; }
 
   document.getElementById("searchBtn").addEventListener("click", () => openSearch());
   document.getElementById("searchClose").addEventListener("click", closeSearch);
   modal.addEventListener("click", (e) => { if (e.target === modal) closeSearch(); });
-  input.addEventListener("input", () => runSearch(input.value));
+  input.addEventListener("input", () => { searchTerms = null; runSearch(input.value); });
 
   document.addEventListener("keydown", (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openSearch(); }
