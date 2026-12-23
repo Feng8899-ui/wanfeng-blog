@@ -48,13 +48,20 @@
     </a>`;
   }
 
+  function avatarHTML() {
+    const owner = String(SITE.owner || "晚").trim() || "晚";
+    return SITE.avatar
+      ? `<div class="avatar"><img src="${esc(SITE.avatar)}" alt="${esc(owner)}"></div>`
+      : `<div class="avatar">${esc(owner.slice(-1))}</div>`;
+  }
+
   function home() {
     const visible = POSTS.slice(0, 11);
     app.innerHTML = `<div class="home-grid">
       <aside class="col col-left">
         <section class="card">
           <div class="profile-head">
-            <div class="avatar">风</div>
+            ${avatarHTML()}
             <div>
               <div class="profile-name">${esc(SITE.owner)}</div>
               <div class="profile-role"><span class="role-dot"></span>${esc(SITE.role)}</div>
@@ -173,19 +180,24 @@
   }
 
   function about() {
+    const owner = String(SITE.owner || "晚").trim() || "晚";
+    const fallbackIntro = `你好，我是${owner}。这个站点从 ${SITE.since} 开始，用来放我的观影笔记、生活碎片和随手写的随笔。\n\n喜欢悬疑，也喜欢综艺。喜欢夜里看片，白天写点东西。这里不追求更新频率，只记录当下真实在想的事。`;
+    const intro = String(SITE.intro || "").trim() || fallbackIntro;
+    const introHTML = intro.split(/\n\s*\n/).map((p) => `<p>${esc(p.trim()).replace(/\n/g, "<br>")}</p>`).join("");
+    const likes = String(SITE.likes || "").trim() || "悬疑 · 综艺 · 夜里写字";
+    const contact = String(SITE.contact || "").trim() || "邮箱 / GitHub（待补充）";
     app.innerHTML = `<div class="page-head"><div class="page-kicker">ABOUT</div><h1 class="page-title">关于这个小站</h1><p class="page-desc">${esc(SITE.description)}</p></div>
       <div class="about-grid"><section class="content-card">
-        <div class="article-body"><p>你好，我是${esc(SITE.owner)}。这个站点从 ${SITE.since} 开始，用来放我的观影笔记、生活碎片和随手写的随笔。</p>
-        <p>喜欢悬疑，也喜欢综艺。喜欢夜里看片，白天写点东西。这里不追求更新频率，只记录当下真实在想的事。</p></div>
+        <div class="article-body">${introHTML}</div>
       </section>
       <section class="card">
         <div class="stat-head">关于我</div>
         <div class="about-list">
           <div class="about-item"><b>昵称</b><span>${esc(SITE.owner)}</span></div>
           <div class="about-item"><b>状态</b><span>${esc(SITE.role)}</span></div>
-          <div class="about-item"><b>喜欢</b><span>悬疑 · 综艺 · 夜里写字</span></div>
+          <div class="about-item"><b>喜欢</b><span>${esc(likes)}</span></div>
           <div class="about-item"><b>建站</b><span>${SITE.since}</span></div>
-          <div class="about-item"><b>联系</b><span>邮箱 / GitHub（待补充）</span></div>
+          <div class="about-item"><b>联系</b><span>${esc(contact)}</span></div>
         </div>
       </section></div>`;
   }
@@ -263,6 +275,16 @@
   });
 
   document.getElementById("year").textContent = new Date().getFullYear();
+  (function applySiteChrome() {
+    const name = String(SITE.name || "").trim() || "晚风小站";
+    document.title = name + " · Personal Blog";
+    const bn = document.querySelector(".brand-name");
+    if (bn) bn.textContent = name;
+    const fn = document.getElementById("footerName");
+    if (fn) fn.textContent = name;
+    const md = document.querySelector('meta[name="description"]');
+    if (md && SITE.description) md.setAttribute("content", name + " —— " + SITE.description);
+  })();
   window.addEventListener("hashchange", route);
   route();
 })();
