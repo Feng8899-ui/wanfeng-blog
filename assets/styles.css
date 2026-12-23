@@ -137,7 +137,8 @@ html[data-theme="paper"] .icon-btn:hover { background: rgba(41,38,34,.06); }
 .socials a:hover { border-color: var(--accent); color: var(--accent); }
 .socials svg { width: 14px; height: 14px; }
 
-.now-label { display: flex; justify-content: space-between; font: 600 9px/1 var(--sans); letter-spacing: .14em; color: var(--ink-60); margin-bottom: 12px; }
+.now-label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font: 600 9px/1 var(--sans); letter-spacing: .14em; color: var(--ink-60); margin-bottom: 12px; }
+.now-collection { letter-spacing: .04em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; text-align: right; }
 .now-body { display: flex; gap: 11px; align-items: center; }
 .now-cover { width: 44px; height: 44px; border-radius: 8px; background: #3a4a5a; flex: none; overflow: hidden; }
 .now-cover img { width: 100%; height: 100%; object-fit: cover; }
@@ -147,6 +148,8 @@ html[data-theme="paper"] .icon-btn:hover { background: rgba(41,38,34,.06); }
 .progress { height: 3px; border-radius: 2px; background: var(--ink-14); margin-top: 12px; position: relative; }
 .progress i { position: absolute; left: 0; top: 0; bottom: 0; width: 12%; border-radius: 2px; background: var(--accent); }
 .player-row { display: flex; justify-content: space-between; align-items: center; margin-top: 9px; font: 500 9px/1 var(--sans); color: var(--ink-60); }
+.player-hint { margin-top: 9px; font: 500 9.5px/1.5 var(--sans); color: var(--accent); }
+.player-hint[hidden] { display: none; }
 .player-btns { display: flex; align-items: center; gap: 14px; }
 .player-btns button { border: 0; background: none; padding: 0; color: var(--ink-60); cursor: pointer; display: grid; place-items: center; }
 .play-btn { width: 28px; height: 28px; border-radius: 50% !important; background: var(--ink) !important; color: var(--paper) !important; }
