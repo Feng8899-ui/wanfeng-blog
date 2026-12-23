@@ -28,11 +28,32 @@
     .replace(/`/g, "\\`")
     .replace(/\$\{/g, "\\${");
 
+  /* 歌单文本 <-> 数组：每行「歌名 - 歌手 - 时长」 */
+  function playlistToText(list) {
+    return (list || []).map((s) => [s.title, s.artist, s.total].filter(Boolean).join(" - ")).join("\n");
+  }
+
+  function parsePlaylistText(text) {
+    return String(text || "").replace(/\r\n?/g, "\n").split("\n")
+      .map((line) => line.trim()).filter(Boolean)
+      .map((line) => {
+        const parts = line.split(/\s*[-–—]\s*/);
+        return {
+          title: String(parts[0] || "").trim(),
+          artist: String(parts[1] || "").trim(),
+          total: String(parts[2] || "").trim(),
+          src: ""
+        };
+      })
+      .filter((s) => s.title);
+  }
+
   function parseData(src) {
     const factory = new Function(
       src + "\nreturn {" +
       " site: typeof SITE !== 'undefined' ? SITE : {}," +
       " track: typeof TRACK !== 'undefined' ? TRACK : {}," +
+      " playlist: typeof PLAYLIST !== 'undefined' ? PLAYLIST : []," +
       " skills: typeof SKILLS !== 'undefined' ? SKILLS : []," +
       " posts: typeof POSTS !== 'undefined' ? POSTS : []," +
       " notes: typeof NOTES !== 'undefined' ? NOTES : []," +
@@ -42,6 +63,12 @@
     return {
       site: d.site || {},
       track: d.track || {},
+      playlist: (d.playlist || []).map((s) => ({
+        title: String(s.title || ""),
+        artist: String(s.artist || ""),
+        total: String(s.total || ""),
+        src: String(s.src || "")
+      })),
       skills: d.skills || [],
       posts: (d.posts || []).map((p) => ({
         id: String(p.id),
@@ -62,6 +89,13 @@
     out.push("const SITE = " + JSON.stringify(d.site || {}, null, 2) + ";");
     out.push("");
     out.push("const TRACK = " + JSON.stringify(d.track || {}, null, 2) + ";");
+    out.push("");
+    out.push("const PLAYLIST = [");
+    (d.playlist || []).forEach((s) => {
+      out.push("  { title: " + q(s.title || "") + ", artist: " + q(s.artist || "") + ", total: " + q(s.total || "") +
+        (s.src ? ", src: " + q(s.src) : "") + " },");
+    });
+    out.push("];");
     out.push("");
     out.push("const SKILLS = [");
     (d.skills || []).forEach((s) => {
@@ -193,7 +227,7 @@
 
   const Core = {
     parseData, serialize, textToHtml, htmlToText, b64encode, b64decode,
-    genId, today, sortPosts, tplEsc
+    genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText
   };
   if (typeof G.AdminCore === "undefined") G.AdminCore = Core;
 
@@ -501,6 +535,12 @@
         <input id="setTags" type="text" value="${esc((state.data.tags || []).join(", "))}" placeholder="悬疑, 综艺, 观影笔记" />
       </div>
 
+      <div class="admin-panel-head admin-settings-head"><b>正在听 · 歌单</b><span class="admin-hint">一行一首，第一首为默认显示；用 - 分隔歌名、歌手、时长</span></div>
+      <div class="field">
+        <label for="setPlaylist">播放列表 <span class="field-tip">首页播放器的上一首 / 下一首会按这个列表循环切换</span></label>
+        <textarea id="setPlaylist" rows="8" spellcheck="false" placeholder="晴天 - 周杰伦 - 4:29">${esc(playlistToText(state.data.playlist))}</textarea>
+      </div>
+
       <div class="admin-actions">
         <button class="btn btn-primary" data-act="save-settings" ${state.busy ? "disabled" : ""}>${state.busy ? "提交中…" : "保存并发布"}</button>
         <button class="btn btn-ghost" data-act="reset-settings" ${state.busy ? "disabled" : ""}>还原</button>
@@ -778,8 +818,17 @@
       return;
     }
     const tags = g("setTags").split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
+    const playlist = parsePlaylistText(g("setPlaylist"));
+    if (!playlist.length) {
+      state.msg = { type: "err", text: "歌单至少保留一首歌（每行：歌名 - 歌手 - 时长）。" };
+      render();
+      return;
+    }
     const prevSite = Object.assign({}, state.data.site);
     const prevTags = state.data.tags.slice();
+    const prevPlaylist = state.data.playlist.slice();
+    const prevTrack = Object.assign({}, state.data.track);
+    const first = playlist[0];
     state.data.site = Object.assign({}, state.data.site, {
       name: name,
       owner: owner,
@@ -792,6 +841,15 @@
       contact: g("setContact").trim()
     });
     state.data.tags = tags;
+    state.data.playlist = playlist;
+    state.data.track = Object.assign({}, state.data.track, {
+      title: first.title,
+      artist: first.artist,
+      total: first.total || state.data.track.total || "",
+      src: first.src || "",
+      progress: 0,
+      current: "0:00"
+    });
     state.busy = true;
     state.msg = null;
     render();
@@ -803,6 +861,8 @@
     } catch (err) {
       state.data.site = prevSite;
       state.data.tags = prevTags;
+      state.data.playlist = prevPlaylist;
+      state.data.track = prevTrack;
       state.busy = false;
       state.msg = { type: "err", text: friendlyError(err) };
     }
