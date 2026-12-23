@@ -313,6 +313,13 @@ html[data-theme="paper"] .icon-btn:hover { background: rgba(41,38,34,.06); }
 .admin-help li { margin-bottom: 4px; }
 .admin-help code { font: 500 10.5px/1 ui-monospace, Menlo, Consolas, monospace; background: var(--ink-08); border-radius: 4px; padding: 2px 5px; }
 
+/* 后台 · 设置页（头像与个人信息） */
+.admin-avatar-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.admin-avatar { width: 68px; height: 68px; font-size: 26px; }
+.admin-avatar-actions { display: grid; gap: 8px; min-width: 0; }
+.admin-avatar-actions .admin-actions { margin-top: 0; }
+.admin-settings-head { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--ink-14); }
+
 @media (max-width: 1080px) {
   .home-grid { grid-template-columns: 240px minmax(0, 1fr); }
   .col-right { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); }
@@ -335,6 +342,7 @@ html[data-theme="paper"] .icon-btn:hover { background: rgba(41,38,34,.06); }
   .admin-status { flex-direction: column; align-items: flex-start; }
   .admin-row { flex-direction: column; align-items: flex-start; }
   .admin-row-actions { justify-content: flex-start; }
+  .admin-avatar-row { flex-wrap: wrap; align-items: flex-start; }
   .row-2, .row-3, .row-note { grid-template-columns: minmax(0, 1fr); }
   .site-footer { flex-wrap: wrap; }
   .footer-link { margin-left: 0; }
