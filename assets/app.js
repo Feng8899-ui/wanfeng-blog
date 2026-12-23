@@ -140,6 +140,60 @@
       .trim();
   }
 
+  /* ---------------- 随笔 / 正文里的图片：![](地址) 或 ![图注](地址) ---------------- */
+
+  const IMG_SRC_OK = /^(https?:\/\/|assets\/|\.?\/)/i;
+
+  function imgHTML(rawAlt, rawSrc) {
+    const src = String(rawSrc || "").trim();
+    if (!IMG_SRC_OK.test(src)) return "";
+    return `<img src="${esc(src)}" alt="${esc(String(rawAlt || "").trim())}" loading="lazy" decoding="async">`;
+  }
+
+  function stripImgMd(text) {
+    return String(text || "").replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (m, alt) =>
+      alt.trim() ? "［图片：" + alt.trim() + "］" : "［图片］");
+  }
+
+  function noteInline(raw) {
+    const s = String(raw || "");
+    const re = /!\[([^\]]*)\]\(([^)\s]+)\)/g;
+    const bold = (t) => esc(t).replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+    let out = "", last = 0, m;
+    while ((m = re.exec(s))) {
+      out += bold(s.slice(last, m.index));
+      out += imgHTML(m[1], m[2]) || esc(m[0]);
+      last = m.index + m[0].length;
+    }
+    return out + bold(s.slice(last));
+  }
+
+  // 随笔纯文本 -> HTML：独立一行的图片变成带图注的 <figure>，其余按行换行
+  function noteToHtml(text) {
+    const lines = String(text || "").replace(/\r\n?/g, "\n").split("\n");
+    const out = [];
+    let buf = [];
+    const flush = () => {
+      if (buf.length) { out.push(`<p>${buf.map(noteInline).join("<br>")}</p>`); buf = []; }
+    };
+    lines.forEach((raw) => {
+      const line = raw.trim();
+      const m = line.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+      if (m) {
+        flush();
+        const img = imgHTML(m[1], m[2]);
+        if (img) out.push(`<figure>${img}${m[1].trim() ? `<figcaption>${esc(m[1].trim())}</figcaption>` : ""}</figure>`);
+        else out.push(`<p>${esc(line)}</p>`);
+      } else if (!line) {
+        flush();
+      } else {
+        buf.push(line);
+      }
+    });
+    flush();
+    return out.join("");
+  }
+
   // 在已小写的文本里数某个词出现几次（ASCII 词按词边界校验；重叠写法只算一次），并把命中的写法记到 aliasTally
   function scanTerm(lowerText, term, aliasTally) {
     const ranges = [];
@@ -190,7 +244,7 @@
     });
     noteList.forEach((n) => {
       docs.push({ isPost: false, fields: [
-        { text: String(n.text || "").toLowerCase(), weight: 2 }
+        { text: stripImgMd(n.text).toLowerCase(), weight: 2 }
       ] });
     });
     const found = [];
@@ -449,7 +503,7 @@
 
   function notes() {
     app.innerHTML = `<div class="page-head"><div class="page-kicker">THOUGHTS</div><h1 class="page-title">随笔墙</h1><p class="page-desc">一些不成篇的碎片，想到就写一句。</p></div>
-      ${NOTES.map((n) => `<div class="note-card"><div class="note-date">${fmt(n.date)}</div><div class="note-text">${esc(n.text)}</div></div>`).join("")}`;
+      ${NOTES.map((n) => `<div class="note-card"><div class="note-date">${fmt(n.date)}</div><div class="note-text">${noteToHtml(n.text)}</div></div>`).join("")}`;
   }
 
   function about() {
@@ -516,14 +570,14 @@
     let hits, noteHits;
     if (terms) {
       hits = POSTS.filter((p) => { const t = searchableText(p); return terms.some((w) => t.includes(w)); });
-      noteHits = NOTES.filter((n) => { const t = String(n.text || "").toLowerCase(); return terms.some((w) => t.includes(w)); });
+      noteHits = NOTES.filter((n) => { const t = stripImgMd(n.text).toLowerCase(); return terms.some((w) => t.includes(w)); });
     } else {
       hits = POSTS.filter((p) => searchableText(p).includes(query));
-      noteHits = NOTES.filter((n) => String(n.text || "").toLowerCase().includes(query));
+      noteHits = NOTES.filter((n) => stripImgMd(n.text).toLowerCase().includes(query));
     }
     if (!hits.length && !noteHits.length) { results.innerHTML = `<div class="search-empty">没有命中「${esc(q)}」，换个更短的词试试。</div>`; return; }
     results.innerHTML = hits.map((p) => `<a class="search-item" href="#/post/${p.id}"><b>${esc(p.title)}</b><span>${fmt(p.date)} · ${esc(p.category)} · ${esc(p.excerpt)}</span></a>`).join("") +
-      noteHits.map((n) => `<div class="search-item"><b>随笔 · ${fmt(n.date)}</b><span>${esc(n.text)}</span></div>`).join("");
+      noteHits.map((n) => `<div class="search-item"><b>随笔 · ${fmt(n.date)}</b><span>${esc(stripImgMd(n.text))}</span></div>`).join("");
     results.querySelectorAll("a").forEach((a) => a.addEventListener("click", () => closeSearch()));
   }
 
