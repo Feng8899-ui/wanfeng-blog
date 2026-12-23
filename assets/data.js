@@ -1,5 +1,5 @@
 const SITE = {
-  "name": "晚风小站",
+  "name": "FFJay",
   "owner": "晚风",
   "role": "在读 · infp",
   "since": "2026-09-15",
@@ -35,7 +35,7 @@ const PLAYLIST = [
   { title: "说爱你", artist: "蔡依林", total: "3:46" },
   { title: "布拉格广场", artist: "蔡依林 / 周杰伦", total: "4:54" },
   { title: "爱情三十六计", artist: "蔡依林", total: "3:37" },
-  { title: "柠檬草的味道", artist: "蔡依林", total: "4:34" }
+  { title: "柠檬草的味道", artist: "蔡依林", total: "4:34" },
 ];
 
 const SKILLS = [
