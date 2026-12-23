@@ -35,7 +35,7 @@
     for (let d = 1; d <= total; d++) {
       cells += `<span class="day${d === now.getDate() ? " today" : ""}">${d}</span>`;
     }
-    return `<section class="card">
+    return `<section class="card tone-apricot">
       <div class="cal-head"><strong>${y}年${m + 1}月</strong><span>日历</span></div>
       <div class="cal-grid">${cells}</div>
     </section>`;
@@ -311,7 +311,7 @@
         <span>${hasContent ? "在文章里写到 STM32、Python、Git 等词，这里会自动出现。" : "写下技术笔记，提到 STM32、Python、Git 等词，这里会自动生成你的技术栈。"}</span>
       </div>`;
     }
-    return `<section class="card skill-card">
+    return `<section class="card skill-card tone-mint">
           <div class="skill-head"><h3 class="card-title">技术栈</h3><span class="skill-auto" title="根据你写的文章和随笔自动生成，不需要手动维护">自动生成</span></div>
           ${body}
         </section>`;
@@ -335,7 +335,7 @@
     const now = playlist[startIdx] || playlist[0];
     app.innerHTML = `<div class="home-grid">
       <aside class="col col-left">
-        <section class="card">
+        <section class="card tone-pink">
           <div class="profile-head">
             ${avatarHTML()}
             <div>
@@ -350,7 +350,7 @@
             <a href="#" aria-label="订阅" title="订阅">${ICONS.rss}</a>
           </div>
         </section>
-        <section class="card">
+        <section class="card tone-blue">
           <div class="now-label"><span>NOW PLAYING</span><span class="now-collection" id="nowCollection" title="播放列表">${esc(collectionLabel(playlist))}</span></div>
           <div class="now-body">
             <div class="now-cover"><svg viewBox="0 0 44 44" width="44" height="44"><rect width="44" height="44" fill="#2d3b4a"/><circle cx="22" cy="22" r="12" fill="#e8dcc8" opacity=".9"/><path d="M8 34c8-6 20-6 28 0" stroke="#b9c6d4" stroke-width="2" fill="none"/></svg></div>
@@ -368,24 +368,24 @@
         ${skillsCardHTML()}
       </aside>
       <section class="col col-mid">
-        <button class="searchbar" id="homeSearch">
+        <button class="searchbar tone-lemon" id="homeSearch">
           ${icon('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>', 15)}
           <span>搜索文章、随笔……</span><span class="kbd">Ctrl K</span>
         </button>
-        <section class="card list-card">
+        <section class="card list-card tone-lilac">
           <div class="list-head"><h2>最近更新</h2><small>${POSTS.length} 篇文章</small></div>
           ${visible.map(postRow).join("")}
         </section>
       </section>
       <aside class="col col-right">
         ${calendarHTML()}
-        <section class="card">
+        <section class="card tone-aqua">
           <div class="stat-head">站点文章统计</div>
           <div class="stat-row"><span>已发布文章</span><b>${POSTS.length}</b></div>
           <div class="stat-row"><span>随笔条数</span><b>${NOTES.length}</b></div>
           <div class="stat-row"><span>标签数量</span><b>${TAGS.length}</b></div>
         </section>
-        <section class="card">
+        <section class="card tone-sage">
           <div class="stat-head">站点信息统计</div>
           <div class="stat-row"><span>建站时间</span><b>${SITE.since}</b></div>
           <div class="stat-row"><span>已运行</span><b>${daysSince(SITE.since)} 天</b></div>
@@ -496,7 +496,7 @@
     });
     const body = Object.keys(groups).sort().reverse().map((y) => `
       <div class="group-title">${y}</div>
-      <div class="card list-card">${groups[y].map(postRow).join("")}</div>
+      <div class="card list-card tone-lilac">${groups[y].map(postRow).join("")}</div>
     `).join("");
     app.innerHTML = `<div class="page-head"><div class="page-kicker">ARCHIVE</div><h1 class="page-title">归档</h1><p class="page-desc">所有写过的东西，按时间排好放在这里。</p></div>${body}`;
   }
@@ -517,7 +517,7 @@
       <div class="about-grid"><section class="content-card">
         <div class="article-body">${introHTML}</div>
       </section>
-      <section class="card">
+      <section class="card tone-pink">
         <div class="stat-head">关于我</div>
         <div class="about-list">
           <div class="about-item"><b>昵称</b><span>${esc(SITE.owner)}</span></div>
