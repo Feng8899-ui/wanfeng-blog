@@ -534,6 +534,7 @@
         <label for="setTags">标签列表</label>
         <input id="setTags" type="text" value="${esc((state.data.tags || []).join(", "))}" placeholder="悬疑, 综艺, 观影笔记" />
       </div>
+      <p class="admin-hint admin-hint-block">首页的「技术栈」不需要手动维护：会根据文章和随笔里提到的技术关键词（如 STM32、Python、Git）自动生成。</p>
 
       <div class="admin-panel-head admin-settings-head"><b>正在听 · 歌单</b><span class="admin-hint">一行一首，第一首为默认显示；用 - 分隔歌名、歌手、时长</span></div>
       <div class="field">
