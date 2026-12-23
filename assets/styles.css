@@ -224,6 +224,14 @@ html[data-theme="paper"] .icon-btn:hover { background: rgba(41,38,34,.06); }
 .article-body p { margin: 0 0 18px; }
 .article-body ul { padding-left: 20px; margin: 0 0 18px; }
 .article-body li { margin-bottom: 6px; }
+.article-body figure, .note-text figure { margin: 22px 0; }
+.article-body figure img, .note-text figure img { display: block; max-width: 100%; height: auto; border-radius: 10px; margin: 0 auto; }
+.article-body p img, .note-text p img { display: inline-block; max-width: 100%; height: auto; vertical-align: middle; margin: 6px 0; border-radius: 8px; }
+.article-body figcaption, .note-text figcaption { margin-top: 8px; font: 500 11px/1.6 var(--sans); color: var(--ink-60); text-align: center; }
+.note-text p { margin: 0 0 10px; }
+.note-text p:last-child { margin-bottom: 0; }
+.note-text figure { margin: 12px 0; }
+.note-text figure img { border-radius: 8px; }
 .back-link { display: inline-block; margin-top: 26px; font: 500 11px/1 var(--sans); color: var(--accent); }
 
 .group-title { font: 600 15px/1 var(--serif); color: var(--nav-ink); letter-spacing: .1em; margin: 34px 0 14px; }
@@ -301,6 +309,11 @@ html[data-theme="paper"] .icon-btn:hover { background: rgba(41,38,34,.06); }
 .field textarea { resize: vertical; }
 .field input:focus, .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(138,111,78,.12); }
 .field textarea.mono { font: 400 13px/1.8 ui-monospace, "SFMono-Regular", Menlo, Consolas, "Microsoft YaHei", monospace; }
+.editor-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.editor-tools .admin-hint { flex: 1; min-width: 180px; }
+.admin-hint.is-ok { color: #2c6440; }
+.admin-hint.is-err { color: #9d3a30; }
+.field textarea.drop-target { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(138,111,78,.18); background: #f3ece1; }
 .row-2, .row-3 { display: grid; gap: 14px; }
 .row-2 { grid-template-columns: 1fr 1fr; }
 .row-3 { grid-template-columns: 1fr 1fr 1fr; }
