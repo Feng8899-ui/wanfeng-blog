@@ -194,15 +194,17 @@ const TAGS = ["高智 阳光","嵌入式","STM32","FreeRTOS","学习路线","LVG
 const CONCERTS = [
   { date: "2024-06-01", city: "长沙", venue: "长沙贺龙体育中心体育场", title: "周杰伦 嘉年华世界巡回演唱会", note: "待填" },
   { date: "2025-05-10", city: "长沙", venue: "长沙贺龙体育中心体育场", title: "李荣浩 黑马世界巡回演唱会", note: "西楼5区 5排42号" },
-  { date: "2025-05-23/24/25", city: "衡阳", venue: "衡阳市体育中心体育场", title: "G.E.M.邓紫棋 I AM GLORIA 世界巡回演唱会2.0", note: "待填" },
-  { date: "2025-06-21/22", city: "长沙", venue: "长沙贺龙体育中心体育场", title: "陶喆 Soul Power II 世界巡回演唱会", note: "西楼5区 15排4号" },
-  { date: "2025-12-26~2026-01-13", city: "广州", venue: "广东省奥林匹克体育中心体育场", title: "G.E.M.邓紫棋 I AM GLORIA 世界巡回演唱会2.0", note: "五层P5 15排12号" },
+  { date: "2025-05-25", city: "衡阳", venue: "衡阳市体育中心体育场", title: "G.E.M.邓紫棋 I AM GLORIA 世界巡回演唱会2.0", note: "待填" },
+  { date: "2025-06-22", city: "长沙", venue: "长沙贺龙体育中心体育场", title: "陶喆 Soul Power II 世界巡回演唱会", note: "西楼5区 15排4号" },
+  { date: "2026-01-03", city: "广州", venue: "广东省奥林匹克体育中心体育场", title: "G.E.M.邓紫棋 I AM GLORIA 世界巡回演唱会2.0", note: "五层P5 15排12号" },
   { date: "2026-06-27", city: "广州", venue: "广州大学城体育中心体育场", title: "林宥嘉 超级管家世界巡回演唱会", note: "二层22区 23排5号" },
   { date: "2026-07-26", city: "广州", venue: "CH8蛙厂演艺中心", title: "袁一琦《ZESTY》EP首唱会", note: "观众席A区 28排13号" },
-  { date: "2026-08-07/08", city: "广州", venue: "广东省奥林匹克体育中心体育场", title: "蔡依林 PLEASURE 世界巡回演唱会 2026最终场", note: "五层G5 5排36号" },
-  { date: "2026-10-10/11", city: "广州", venue: "广州体育馆1号馆", title: "周柏豪 The Blooming Chapter 绽放之章 粉丝见面演唱会", note: "E区 看台 10排36座" },
+  { date: "2026-08-08", city: "广州", venue: "广东省奥林匹克体育中心体育场", title: "蔡依林 PLEASURE 世界巡回演唱会 2026最终场", note: "五层G5 5排36号" },
+  { date: "2026-10-10", city: "广州", venue: "广州体育馆1号馆", title: "周柏豪 The Blooming Chapter 绽放之章 粉丝见面演唱会", note: "E区 看台 10排36座" },
   { date: "2026-10-17", city: "广州", venue: "宝能广州国际体育演艺中心", title: "陈粒「一粒」十周年巡回演唱会", note: "202区 三层 14排6号" },
-  { date: "2026-11-07/08", city: "广州", venue: "广东省奥林匹克体育中心体育场", title: "王力宏 最好的地方II 世界巡回演唱会", note: "Q4区 五层 15排16号" },
+  { date: "2026-11-08", city: "广州", venue: "广东省奥林匹克体育中心体育场", title: "王力宏 最好的地方II 世界巡回演唱会", note: "Q4区 五层 15排16号" },
   { date: "2026-12-06", city: "广州", venue: "广东省奥林匹克体育中心体育场", title: "孙燕姿《就在日落以后》巡回演唱会", note: "二层F2 11排50号" },
   { date: "2026-12-26", city: "广州", venue: "广东省奥林匹克体育中心体育场", title: "张韶涵 [玩家]世界巡回演唱会", note: "看台8区 45排53座" },
 ];
+
+const TRAVELS = [];
