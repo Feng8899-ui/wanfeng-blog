@@ -12,6 +12,8 @@
   const API = "https://api.github.com";
   const AVATAR_PATH = "assets/images/avatar.png";
   const AVATAR_SIZE = 256;
+  const BG_PATH = "assets/images/bg.jpg";
+  const BG_SIZE = 2400;
   const DEFAULT_LIKES = "悬疑 · 综艺 · 夜里写字";
   const DEFAULT_CONTACT = "邮箱 / GitHub（待补充）";
   const G = typeof window !== "undefined" ? window : globalThis;
@@ -742,7 +744,7 @@
       token: getToken(), user: null, data: null, sha: "", raw: "", locked: false,
       ready: false, busy: false, tab: "posts", editing: null,
       msg: null, gateMsg: null, confirmPost: null, confirmNote: null, confirmLock: false,
-      avatarPreview: null, fmtUndo: null
+      avatarPreview: null, bgPreview: null, fmtUndo: null
     };
   }
 
@@ -1037,6 +1039,7 @@
     const s = state.data.site || {};
     const owner = String(s.owner || "晚").trim() || "晚";
     const preview = state.avatarPreview || s.avatar || "";
+    const bgPreviewSrc = state.bgPreview || s.bgImage || "";
     const avatarBox = preview
       ? `<div class="avatar admin-avatar"><img src="${esc(preview)}" alt="头像预览"></div>`
       : `<div class="avatar admin-avatar">${esc(owner.slice(-1))}</div>`;
@@ -1057,6 +1060,26 @@
       <div class="field">
         <label for="setAvatar">头像图片地址 <span class="field-tip">留空则用文字头像；也可以直接填外部图片链接</span></label>
         <input id="setAvatar" type="text" value="${esc(s.avatar || "")}" placeholder="assets/images/avatar.png" spellcheck="false" />
+      </div>
+
+      <div class="admin-panel-head admin-settings-head"><b>背景图片</b><span class="admin-hint">全站背景换成一张图片，卡片浮在上面；没有背景图时是纯色</span></div>
+      <div class="admin-bg-row">
+        ${bgPreviewSrc
+          ? `<div class="admin-bg-thumb"><img src="${esc(bgPreviewSrc)}" alt="背景预览"></div>`
+          : `<div class="admin-bg-thumb">${s.bgImage ? "" : "暂无背景图"}</div>`}
+        <div class="admin-avatar-actions">
+          <input id="bgFile" type="file" accept="image/png,image/jpeg,image/webp" hidden />
+          <div class="admin-actions">
+            <button class="btn btn-ghost btn-sm" data-act="pick-bg" ${state.busy ? "disabled" : ""}>选择图片…</button>
+            ${state.bgPreview ? `<button class="btn btn-primary btn-sm" data-act="save-bg" ${state.busy ? "disabled" : ""}>保存背景图</button>` : ""}
+            ${s.bgImage && !state.bgPreview ? `<button class="btn btn-ghost btn-sm" data-act="clear-bg" ${state.busy ? "disabled" : ""}>移除背景图</button>` : ""}
+          </div>
+          <span class="admin-hint">${state.bgPreview ? "已选好并压缩，点「保存背景图」上传（建议横版图片）。" : (s.bgImage ? "正在使用图片背景。" : "当前是纯色背景；上传或填一个图片链接即可换成图片背景。")}</span>
+        </div>
+      </div>
+      <div class="field">
+        <label for="setBgImage">背景图片地址 <span class="field-tip">也可以直接填图片链接（https:// 开头）；留空则是纯色背景</span></label>
+        <input id="setBgImage" type="text" value="${esc(s.bgImage || "")}" placeholder="assets/images/bg.jpg" spellcheck="false" />
       </div>
 
       <div class="admin-panel-head admin-settings-head"><b>站点与个人信息</b><span class="admin-hint">保存后首页名片、关于页、导航与浏览器标题一起更新</span></div>
@@ -1576,6 +1599,20 @@
     return canvas.toDataURL("image/jpeg", 0.9);
   }
 
+  function bgDataUrl(img) {
+    const canvas = document.createElement("canvas");
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    const scale = Math.min(1, BG_SIZE / Math.max(w, h));
+    canvas.width = Math.max(1, Math.round(w * scale));
+    canvas.height = Math.max(1, Math.round(h * scale));
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#101216";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  }
+
   async function pickAvatarFile(file) {
     if (!/^image\//.test(file.type)) {
       state.msg = { type: "err", text: "请选择图片文件（jpg / png / webp）。" };
@@ -1591,6 +1628,27 @@
       const img = await loadImage(file);
       state.avatarPreview = avatarDataUrl(img);
       state.msg = { type: "ok", text: "图片已选好并裁成正方形，点「保存头像」上传。" };
+    } catch (e) {
+      state.msg = { type: "err", text: "这张图片打不开，换一张试试。" };
+    }
+    render();
+  }
+
+  async function pickBgFile(file) {
+    if (!/^image\//.test(file.type)) {
+      state.msg = { type: "err", text: "请选择图片文件（jpg / png / webp）。" };
+      render();
+      return;
+    }
+    if (file.size > 15 * 1024 * 1024) {
+      state.msg = { type: "err", text: "图片太大了（超过 15MB），换一张小一点的。" };
+      render();
+      return;
+    }
+    try {
+      const img = await loadImage(file);
+      state.bgPreview = bgDataUrl(img);
+      state.msg = { type: "ok", text: "背景图已选好并压缩，点「保存背景图」上传。" };
     } catch (e) {
       state.msg = { type: "err", text: "这张图片打不开，换一张试试。" };
     }
@@ -1642,6 +1700,57 @@
       state.msg = { type: "ok", text: "已改回文字头像，约 1 分钟后线上生效。" };
     } catch (err) {
       site.avatar = prev;
+      state.busy = false;
+      state.msg = { type: "err", text: friendlyError(err) };
+    }
+    render();
+  }
+
+  async function doSaveBg() {
+    if (!state.bgPreview) return;
+    const full = state.bgPreview;
+    const b64 = full.slice(full.indexOf(",") + 1);
+    const path = "/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + BG_PATH;
+    state.busy = true;
+    state.msg = null;
+    render();
+    try {
+      let sha = null;
+      try {
+        const cur = await gh("GET", path + "?ref=" + CFG.branch);
+        if (cur && cur.sha) sha = cur.sha;
+      } catch (e) {
+        if (e.status !== 404) throw e;
+      }
+      const body = { message: "更新背景图片", content: b64, branch: CFG.branch };
+      if (sha) body.sha = sha;
+      await gh("PUT", path, body);
+      state.data.site.bgImage = BG_PATH + "?v=" + Date.now().toString(36);
+      await publish("更新背景图片");
+      state.bgPreview = null;
+      state.busy = false;
+      state.msg = { type: "ok", text: "背景图片已更新，约 1 分钟后线上生效（已打开的页面刷新一次就能看到）。" };
+    } catch (err) {
+      state.busy = false;
+      state.msg = { type: "err", text: friendlyError(err) };
+    }
+    render();
+  }
+
+  async function doClearBg() {
+    const site = state.data.site;
+    const prev = site.bgImage || "";
+    site.bgImage = "";
+    state.busy = true;
+    state.msg = null;
+    render();
+    try {
+      await publish("移除背景图片");
+      state.busy = false;
+      state.bgPreview = null;
+      state.msg = { type: "ok", text: "已移除背景图片，站点恢复纯色背景，约 1 分钟后线上生效。" };
+    } catch (err) {
+      site.bgImage = prev;
       state.busy = false;
       state.msg = { type: "err", text: friendlyError(err) };
     }
@@ -1715,6 +1824,7 @@
       intro: g("setIntro").trim(),
       likes: g("setLikes").trim(),
       contact: g("setContact").trim(),
+      bgImage: g("setBgImage").trim(),
       tmapKey: mapKey
     });
     state.data.tags = tags;
@@ -1785,6 +1895,7 @@
       state.editing = null;
       state.fmtUndo = null;
       state.avatarPreview = null;
+      state.bgPreview = null;
       state.confirmLock = false;
       state.msg = null;
       state.confirmPost = null;
@@ -1794,6 +1905,11 @@
     }
     if (act === "pick-avatar") {
       const inp = document.getElementById("avatarFile");
+      if (inp) inp.click();
+      return;
+    }
+    if (act === "pick-bg") {
+      const inp = document.getElementById("bgFile");
       if (inp) inp.click();
       return;
     }
@@ -1809,6 +1925,8 @@
     }
     if (act === "save-avatar") { if (!state.busy) doSaveAvatar(); return; }
     if (act === "clear-avatar") { if (!state.busy) doClearAvatar(); return; }
+    if (act === "save-bg") { if (!state.busy) doSaveBg(); return; }
+    if (act === "clear-bg") { if (!state.busy) doClearBg(); return; }
     if (act === "save-settings") { if (!state.busy) doSaveSettings(); return; }
     if (act === "clear-lock") {
       if (!state.confirmLock) {
@@ -1822,6 +1940,7 @@
     }
     if (act === "reset-settings") {
       state.avatarPreview = null;
+      state.bgPreview = null;
       state.confirmLock = false;
       state.msg = null;
       render();
@@ -1908,6 +2027,10 @@
     const t = ev.target;
     if (t && t.id === "avatarFile" && t.files && t.files[0]) {
       pickAvatarFile(t.files[0]);
+      return;
+    }
+    if (t && t.id === "bgFile" && t.files && t.files[0]) {
+      pickBgFile(t.files[0]);
       return;
     }
     if (t && t.id === "bodyImageFile" && t.files && t.files.length) {
