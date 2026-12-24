@@ -237,6 +237,221 @@
     return s;
   }
 
+  /* ---------------- 自动排版：把粘贴进来的纯文本整理成小标题 / 分点 / 加粗 ---------------- */
+
+  const RE_LIST_BULLET = /^[-*]\s+(.+)$/;
+  const RE_DECOR = /^[•·▪▫◆●○▶►✔✅⭐★☆♦※→]\s*/;
+  const RE_HEAD_ANY = /^#{1,6}\s+(.+)$/;
+  const RE_IMAGE_LINE2 = /^!\[[^\]]*\]\([^)\s]+\)$/;
+  const RE_BLOCK_START = /^(?:[-*•·▪▫◆●○▶►✔✅⭐★☆♦※→]\s*|\d{1,2}\s*[.．、)）]|[一二三四五六七八九十]{1,3}[、.．]|[（(][一二三四五六七八九十\d]{1,3}[）)]|[①②③④⑤⑥⑦⑧⑨⑩⑪⑫]|#{1,6}\s)/;
+
+  const stripDeco = (s) => String(s || "").replace(RE_DECOR, "").trim();
+
+  function numberedOf(t) {
+    let m = t.match(/^([一二三四五六七八九十]{1,3})\s*[、.．]\s*(.+)$/);
+    if (m) return { marker: m[1] + "、", rest: m[2].trim(), cn: true };
+    m = t.match(/^[（(]([一二三四五六七八九十]{1,3})[）)]\s*(.+)$/);
+    if (m) return { marker: "（" + m[1] + "）", rest: m[2].trim(), cn: true };
+    m = t.match(/^[（(](\d{1,2})[）)]\s*(.+)$/);
+    if (m) return { marker: "（" + m[1] + "）", rest: m[2].trim() };
+    m = t.match(/^([①②③④⑤⑥⑦⑧⑨⑩⑪⑫])\s*(.*)$/);
+    if (m) return { marker: m[1], rest: m[2].trim() };
+    m = t.match(/^(\d{1,2})\s*([.．、)）])\s*(.*)$/);
+    if (m) {
+      if (/[.．]/.test(m[2]) && /^\d/.test(m[3])) return null; // 1.5 这类不是列表
+      if (m[3]) return { marker: m[1] + m[2], rest: m[3].trim() };
+    }
+    return null;
+  }
+
+  function nextNonEmptyLine(lines, idx) {
+    for (let k = idx + 1; k < lines.length; k++) if (lines[k].trim()) return lines[k].trim();
+    return "";
+  }
+
+  function looksLikeHeadingText(t) {
+    return t.length >= 2 && t.length <= 20 && !/[，,。；;：:、！!?？]/.test(t) && !/[吗呢吧了着过的啊呀哦嗯]$/.test(t);
+  }
+
+  function classifyFmtLine(lines, idx) {
+    const raw = lines[idx].trim();
+    let m = raw.match(/^[•·▪▫◆●○▶►✔✅⭐★☆♦※→]\s*(.+)$/);
+    if (m) return { type: "item", text: stripDeco(m[1]).trim() };
+    const t = stripDeco(raw);
+    m = t.match(RE_HEAD_ANY);
+    if (m) return { type: "heading", text: m[1].trim() };
+    if (RE_IMAGE_LINE2.test(t)) return { type: "image" };
+    m = t.match(RE_LIST_BULLET);
+    if (m) return { type: "item", text: m[1].trim() };
+    m = t.match(/^【([^】]{2,26})】$/);
+    if (m) return { type: "heading", text: m[1].trim() };
+    const nm = numberedOf(t);
+    if (nm) {
+      const rest = nm.rest;
+      if (!rest) return { type: "item", text: nm.marker };
+      const nx = nextNonEmptyLine(lines, idx);
+      const nextIsBlock = !!nx && RE_BLOCK_START.test(nx);
+      if (rest.length <= 18 && looksLikeHeadingText(rest)) {
+        if (nm.cn) return { type: "heading", text: t };
+        if (nx && !nextIsBlock) return { type: "heading", text: t };
+      }
+      return { type: "item", text: rest };
+    }
+    // 没有标点的短行，位于段首且后面紧跟正文 → 当作小标题
+    if (
+      t.length >= 2 && t.length <= 22 &&
+      !/[。！？!?，,；;：:、…]/.test(t) &&
+      !/[吗呢吧了着过的啊呀哦嗯]$/.test(t) &&
+      !/[我你他她它咱俺您]/.test(t) &&
+      !/\*\*/.test(t) &&
+      !RE_BLOCK_START.test(t) &&
+      (idx === 0 || !lines[idx - 1].trim())
+    ) {
+      const nx = nextNonEmptyLine(lines, idx);
+      if (nx && (nx.length > t.length || RE_BLOCK_START.test(nx))) return { type: "heading", text: t };
+    }
+    return { type: "plain" };
+  }
+
+  // 给一段文字的开头概括加粗：`标签：内容` → `**标签**：内容`，分点里还会兼容 `概括，内容`
+  function boldFmtLead(text, isItem) {
+    const s = String(text || "").trim();
+    if (!s || /^\*\*/.test(s) || /!\[[^\]]*\]\(/.test(s)) return { text: s, bold: false };
+    let m = s.match(/^【([^】]{1,14})】\s*([：:]?)\s*(.*)$/);
+    if (m && !/\*\*/.test(m[1])) {
+      return { text: "**" + m[1].trim() + "**" + (m[2] || " ") + m[3], bold: true };
+    }
+    m = s.match(/^([\u4e00-\u9fffA-Za-z0-9][\u4e00-\u9fffA-Za-z0-9·_+\-./#（）()]{1,13})\s*([：:])\s*(.+)$/);
+    if (m) {
+      const label = m[1];
+      const bad = /^\d+$/.test(label) || /^(https?|ftp|mailto)$/i.test(label) || /^[我你他她它咱俺您]/.test(label) || /^(说|问|答|讲|喊|笑|哭|道)/.test(label);
+      if (!bad && !/\*\*/.test(label)) return { text: "**" + label + "**" + m[2] + m[3], bold: true };
+    }
+    if (isItem) {
+      m = s.match(/^([^\s，,。；;：:—\-【】]{2,14})([，,。；;]|——|—)(\s*)(.+)$/);
+      if (m) {
+        const label = m[1];
+        const bad = /^\d+$/.test(label) || /^[我你他她它咱俺您]/.test(label) || /\*\*/.test(label);
+        if (!bad) return { text: "**" + label + "**" + m[2] + m[3] + m[4], bold: true };
+      }
+      if (s.length <= 16 && !/\*\*/.test(s)) return { text: "**" + s + "**", bold: true };
+    }
+    return { text: s, bold: false };
+  }
+
+  const endsSentence = (s) => /[。！？!?…；;：:」』”"）)\]】.]\s*$/.test(String(s || ""));
+
+  function joinSoft(a, b) {
+    if (!a) return b;
+    const cjk = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/;
+    const last = a.slice(-1), first = b.slice(0, 1);
+    return a + (cjk.test(last) || cjk.test(first) ? "" : " ") + b;
+  }
+
+  function makeExcerpt(blocks) {
+    let pick = "";
+    for (let i = 0; i < blocks.length; i++) {
+      const b = blocks[i];
+      if (/^#{1,6}\s/.test(b) || /^!\[/.test(b)) continue;
+      pick = b.split("\n")[0].replace(/^-\s+/, "");
+      break;
+    }
+    if (!pick) return "";
+    const plain = String(pick)
+      .replace(/!\[[^\]]*\]\([^)\s]+\)/g, " ")
+      .replace(/\*\*/g, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    if (!plain) return "";
+    if (plain.length <= 54) return plain;
+    const cut = plain.slice(0, 54);
+    const m = cut.match(/^.*?[。！？!?；;]/);
+    if (m && m[0].length >= 12) return m[0];
+    return cut.replace(/[，,、；;：:\s]+$/, "") + "…";
+  }
+
+  const normTitleKey = (s) => String(s || "").replace(/[\s《》“”"'‘’·:：\-—|｜]/g, "").toLowerCase();
+
+  function isTitleLine(t) {
+    if (t.length < 2 || t.length > 30) return false;
+    if (/[。！？!?；;，,：:…]/.test(t)) return false;
+    if (RE_BLOCK_START.test(t) || RE_IMAGE_LINE2.test(t)) return false;
+    if (/[吗呢吧了着过的啊呀哦嗯]$/.test(t)) return false;
+    if (/\*\*/.test(t)) return false;
+    return true;
+  }
+
+  function autoFormat(raw, opts) {
+    opts = opts || {};
+    const existingTitle = String(opts.title || "").trim();
+    const existingExcerpt = String(opts.excerpt || "").trim();
+    const stats = { headings: 0, items: 0, bolds: 0, paragraphs: 0 };
+    const src = String(raw || "").replace(/\r\n?/g, "\n").replace(/[\u00a0\u3000]/g, " ");
+    const lines = src.split("\n").map((l) => l.replace(/[ \t]+$/g, "").replace(/^[ \t]+/g, ""));
+    while (lines.length && !lines[0].trim()) lines.shift();
+    while (lines.length && !lines[lines.length - 1].trim()) lines.pop();
+    if (!lines.length) return { text: "", title: existingTitle, excerpt: existingExcerpt, stats, titleFilled: false, excerptFilled: false };
+
+    let title = existingTitle;
+    let titleFilled = false;
+    const top = lines.findIndex((l) => l.trim());
+    const first = lines[top].trim();
+    const restCount = lines.slice(top + 1).filter((l) => l.trim()).length;
+    let cand = "";
+    const tm = first.match(/^(?:标题|题目|文章标题)\s*[：:]\s*(.+)$/);
+    if (tm) { cand = tm[1].trim(); lines.splice(top, 1); }
+    else if (existingTitle && normTitleKey(first) === normTitleKey(existingTitle)) { lines.splice(top, 1); }
+    else if (restCount >= 1 && isTitleLine(first)) {
+      const afterBlank = top + 1 >= lines.length || !lines[top + 1].trim();
+      const nextLine = nextNonEmptyLine(lines, top);
+      if (afterBlank || nextLine.length >= first.length + 6) { cand = first; lines.splice(top, 1); }
+    }
+    if (cand) {
+      if (!title) { title = cand; titleFilled = true; }
+      else if (normTitleKey(cand) !== normTitleKey(title)) lines.splice(top, 0, "## " + cand);
+    }
+
+    const blocks = [];
+    let para = "";
+    let inList = false;
+    const flushPara = () => {
+      if (para) { blocks.push(para); para = ""; inList = false; stats.paragraphs++; }
+    };
+    for (let j = 0; j < lines.length; j++) {
+      const line = lines[j].trim();
+      if (!line) { flushPara(); continue; }
+      const cls = classifyFmtLine(lines, j);
+      if (cls.type === "heading") { flushPara(); blocks.push("## " + cls.text); inList = false; stats.headings++; continue; }
+      if (cls.type === "image") { flushPara(); blocks.push(line); inList = false; continue; }
+      if (cls.type === "item") {
+        flushPara();
+        const b = boldFmtLead(cls.text, true);
+        if (b.bold) stats.bolds++;
+        if (inList && blocks.length) blocks[blocks.length - 1] += "\n- " + b.text;
+        else { blocks.push("- " + b.text); inList = true; }
+        stats.items++;
+        continue;
+      }
+      const pb = boldFmtLead(line, false);
+      if (pb.bold) stats.bolds++;
+      if (para) {
+        // 只有上一行很长且没句末标点时才当成自动换行接起来，避免把短行硬拼在一起
+        if (endsSentence(para) || para.length < 28) { flushPara(); para = pb.text; }
+        else para = joinSoft(para, pb.text);
+      } else para = pb.text;
+    }
+    flushPara();
+
+    const text = blocks.join("\n\n");
+    let excerpt = existingExcerpt;
+    let excerptFilled = false;
+    if (opts.fillExcerpt && !existingExcerpt) {
+      const ex = makeExcerpt(blocks);
+      if (ex) { excerpt = ex; excerptFilled = true; }
+    }
+    return { text, title, excerpt, stats, titleFilled, excerptFilled };
+  }
+
   function b64encode(str) {
     const bytes = new TextEncoder().encode(String(str));
     let bin = "";
@@ -275,7 +490,7 @@
 
   const Core = {
     parseData, serialize, textToHtml, htmlToText, b64encode, b64decode,
-    genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview
+    genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview, autoFormat
   };
   if (typeof G.AdminCore === "undefined") G.AdminCore = Core;
 
@@ -294,7 +509,7 @@
       token: getToken(), user: null, data: null, sha: "", raw: "",
       ready: false, busy: false, tab: "posts", editing: null,
       msg: null, gateMsg: null, confirmPost: null, confirmNote: null,
-      avatarPreview: null
+      avatarPreview: null, fmtUndo: null
     };
   }
 
@@ -486,9 +701,14 @@
         <div class="editor-tools">
           <input id="bodyImageFile" type="file" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden />
           <button type="button" class="btn btn-ghost btn-sm" data-act="pick-body-image" ${state.busy ? "disabled" : ""}>＋ 插入图片</button>
-          <span class="admin-hint" id="imgHint">图片会上传到仓库 assets/images/posts/ 并插入到光标处；也可以直接粘贴截图或把图片拖进来。在方括号里写说明会显示成图注。</span>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="auto-format" title="把粘贴进来的文字整理成小标题、分点列表和重点加粗（Ctrl+Shift+F）">✦ 自动排版</button>
+          <span class="admin-hint" id="imgHint">图片会上传到仓库 assets/images/posts/ 并插入到光标处；粘贴整篇文字时会自动排版，也可以点「自动排版」整理小标题、分点和重点加粗。</span>
         </div>
-        <textarea id="fBody" class="mono" rows="15" placeholder="在这里写正文……">${esc(e.body)}</textarea>
+        <div class="editor-tools editor-fmt-bar" id="fmtBar" hidden>
+          <span class="admin-hint" id="fmtHint"></span>
+          <button type="button" class="btn btn-ghost btn-sm" data-act="undo-format" hidden>撤销排版</button>
+        </div>
+        <textarea id="fBody" class="mono" rows="15" placeholder="在这里写正文，或把写好的整篇文章粘贴进来……">${esc(e.body)}</textarea>
       </div>
       <div class="admin-actions">
         <button class="btn btn-primary" data-act="save-post" ${state.busy ? "disabled" : ""}>${state.busy ? "提交中…" : "保存并发布"}</button>
@@ -872,6 +1092,86 @@
     state.busy = false;
   }
 
+  /* ---------------- 正文自动排版（界面逻辑） ---------------- */
+
+  function showFmtHint(text, opts) {
+    const bar = document.getElementById("fmtBar");
+    const hint = document.getElementById("fmtHint");
+    if (!bar || !hint) return;
+    hint.textContent = text;
+    hint.classList.toggle("is-ok", !!(opts && opts.ok));
+    bar.hidden = false;
+    const btn = bar.querySelector('[data-act="undo-format"]');
+    if (btn) btn.hidden = !(opts && opts.undo);
+  }
+
+  function refreshPreviewIfOpen() {
+    const box = document.getElementById("previewBox");
+    const ta = document.getElementById("fBody");
+    if (box && !box.hidden && ta) box.innerHTML = textToHtml(ta.value) || `<p class="admin-empty">还没有正文内容</p>`;
+  }
+
+  function applyAutoFormat(opts) {
+    const ta = document.getElementById("fBody");
+    if (!ta) return;
+    const titleEl = document.getElementById("fTitle");
+    const exEl = document.getElementById("fExcerpt");
+    const raw = ta.value;
+    if (!raw.trim()) {
+      showFmtHint("正文还是空的，先粘贴或写点内容再排版。", { ok: false, undo: false });
+      return;
+    }
+    const before = { title: titleEl ? titleEl.value : "", excerpt: exEl ? exEl.value : "", body: raw };
+    let res;
+    try {
+      res = autoFormat(raw, { title: before.title, excerpt: before.excerpt, fillExcerpt: true });
+    } catch (err) {
+      showFmtHint("排版时出了点问题：" + (err && err.message ? err.message : "未知错误"), { ok: false, undo: false });
+      return;
+    }
+    const nextTitle = before.title.trim() ? before.title : res.title;
+    const nextExcerpt = before.excerpt.trim() ? before.excerpt : res.excerpt;
+    const changed = res.text !== raw || nextTitle !== before.title || nextExcerpt !== before.excerpt;
+    if (!changed) {
+      showFmtHint("正文已经是排好版的样子，没有改动。", { ok: true, undo: !!state.fmtUndo });
+      return;
+    }
+    ta.value = res.text;
+    if (titleEl) titleEl.value = nextTitle;
+    if (exEl) exEl.value = nextExcerpt;
+    if (state.editing) { state.editing.body = res.text; state.editing.title = nextTitle; state.editing.excerpt = nextExcerpt; }
+    state.fmtUndo = before;
+    refreshPreviewIfOpen();
+    const s = res.stats || {};
+    const parts = [];
+    if (s.headings) parts.push(s.headings + " 个小标题");
+    if (s.items) parts.push(s.items + " 个要点");
+    if (s.bolds) parts.push(s.bolds + " 处加粗");
+    const filled = [];
+    if (res.titleFilled) filled.push("标题");
+    if (res.excerptFilled) filled.push("摘要");
+    let detail = opts && opts.auto ? "粘贴完成，已自动排版" : "已自动排版";
+    if (parts.length) detail += "：" + parts.join("、");
+    if (filled.length) detail += (parts.length ? "，" : "：") + "并补上了" + filled.join("和");
+    if (!parts.length && !filled.length) detail += "：整理了段落和换行";
+    showFmtHint(detail + "。可以点「撤销排版」还原。", { ok: true, undo: true });
+  }
+
+  function undoAutoFormat() {
+    const u = state.fmtUndo;
+    if (!u) return;
+    const ta = document.getElementById("fBody");
+    const titleEl = document.getElementById("fTitle");
+    const exEl = document.getElementById("fExcerpt");
+    if (ta) ta.value = u.body;
+    if (titleEl) titleEl.value = u.title;
+    if (exEl) exEl.value = u.excerpt;
+    if (state.editing) { state.editing.body = u.body; state.editing.title = u.title; state.editing.excerpt = u.excerpt; }
+    state.fmtUndo = null;
+    refreshPreviewIfOpen();
+    showFmtHint("已撤销，正文、标题和摘要都恢复成排版前的样子。", { ok: false, undo: false });
+  }
+
   function targetKind(t) {
     if (!t || !t.id) return "";
     if (t.id === "fBody") return "post";
@@ -903,9 +1203,22 @@
     const kind = targetKind(ev.target);
     if (!kind) return;
     const files = imageFilesOf(ev);
-    if (!files.length) return;
-    ev.preventDefault();
-    handleImageFiles(files, ev.target.id, kind);
+    if (files.length) {
+      ev.preventDefault();
+      handleImageFiles(files, ev.target.id, kind);
+      return;
+    }
+    if (kind !== "post") return;
+    const ta = ev.target;
+    const hadContent = ta.value.trim() !== "";
+    setTimeout(() => {
+      if (!ta.isConnected || document.getElementById("fBody") !== ta) return;
+      if (!hadContent) {
+        if (ta.value.trim()) applyAutoFormat({ auto: true });
+      } else {
+        showFmtHint("正文里已经有内容，这次粘贴没有自动改动；需要整理整篇可以点「自动排版」。", { ok: false, undo: !!state.fmtUndo });
+      }
+    }, 0);
   }
 
   function onDragOver(ev) {
@@ -1118,6 +1431,7 @@
     if (act === "tab") {
       state.tab = el.dataset.tab;
       state.editing = null;
+      state.fmtUndo = null;
       state.avatarPreview = null;
       state.msg = null;
       state.confirmPost = null;
@@ -1151,6 +1465,7 @@
     }
     if (act === "new-post") {
       state.editing = { mode: "new", id: "", title: "", date: today(), category: "", tags: "", excerpt: "", body: "" };
+      state.fmtUndo = null;
       state.msg = null;
       render();
       return;
@@ -1162,11 +1477,14 @@
         mode: "edit", id: p.id, title: p.title, date: p.date, category: p.category,
         tags: p.tags.join(", "), excerpt: p.excerpt, body: htmlToText(p.content)
       };
+      state.fmtUndo = null;
       state.msg = null;
       render();
       return;
     }
-    if (act === "cancel-edit") { state.editing = null; state.msg = null; render(); return; }
+    if (act === "cancel-edit") { state.editing = null; state.fmtUndo = null; state.msg = null; render(); return; }
+    if (act === "auto-format") { applyAutoFormat({ auto: false }); return; }
+    if (act === "undo-format") { undoAutoFormat(); return; }
     if (act === "toggle-preview") {
       const box = document.getElementById("previewBox");
       const body = document.getElementById("fBody");
@@ -1214,6 +1532,11 @@
     if (ev.key === "Enter" && ev.target && ev.target.id === "tokenInput") {
       ev.preventDefault();
       if (!state.busy) doConnect();
+      return;
+    }
+    if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && (ev.key === "F" || ev.key === "f") && ev.target && ev.target.id === "fBody") {
+      ev.preventDefault();
+      applyAutoFormat({ auto: false });
     }
   }
 
