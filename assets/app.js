@@ -531,6 +531,8 @@
           <div class="stat-head">站点信息统计</div>
           <div class="stat-row"><span>建站时间</span><b>${SITE.since}</b></div>
           <div class="stat-row"><span>已运行</span><b>${daysSince(SITE.since)} 天</b></div>
+          <div class="stat-row"><span>访问人数</span><b id="visitTotal" title="不同浏览器打开过本站的次数（站长自己不计入）">—</b></div>
+          <div class="stat-row"><span>当前在线</span><b id="visitOnline" title="最近 1~2 分钟内正在浏览的人数（估算）">—</b></div>
           <div class="stat-sub">标签云</div>
           <div class="tag-cloud">${TAGS.map((t) => `<button data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
         </section>
@@ -544,6 +546,7 @@
     bindPlayer();
     initHomeConcertMap();
     initHomeTravelMap();
+    initVisitStats();
   }
 
   function bindPlayer() {
@@ -1836,6 +1839,90 @@
 
   function setActive(name) {
     document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === name));
+  }
+
+  /* ---------------- 访问统计：访问人数 / 当前在线 ----------------
+   * 纯静态站点没有服务器，这里用免费的公开计数服务 Abacus（只发普通 HTTP 请求，不加载第三方脚本）：
+   *  - 访问人数：每个浏览器第一次打开时 +1（按浏览器去重；站长自己的浏览器不计入）
+   *  - 当前在线：在线的访客每分钟给「当前分钟」的计数器 +1（计数器每天自动清零），
+   *    （当前分钟 + 上一分钟）÷ 2 ≈ 正在浏览的人数，有 1~2 分钟延迟，属于估算
+   * 只上传一个计数，不含任何个人信息；服务不可用时显示「—」，不影响其它内容。 */
+  const VISIT_API = "https://abacus.jasoncameron.dev";
+  const VISIT_NS = "ffjay-blog-visits-2026-xq7ne4";
+  let visitTimer = null;
+  let visitLast = null; // 最近一次拿到的数字，首页重渲染时先显示它
+
+  function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  function visitBucket(offset) {
+    const d = new Date(Date.now() + offset * 60000);
+    const p = (n) => String(n).padStart(2, "0");
+    return "m" + p(d.getUTCHours()) + p(d.getUTCMinutes());
+  }
+
+  async function abGet(key) {
+    const r = await fetch(VISIT_API + "/get/" + VISIT_NS + "/" + key + "?t=" + Date.now(), { cache: "no-store" });
+    if (r.status === 404) return 0;
+    if (!r.ok) throw new Error("http " + r.status);
+    return Number((await r.json()).value) || 0;
+  }
+
+  async function abHit(key) {
+    const r = await fetch(VISIT_API + "/hit/" + VISIT_NS + "/" + key, { cache: "no-store" });
+    if (!r.ok) throw new Error("http " + r.status);
+    return Number((await r.json()).value) || 0;
+  }
+
+  /* 分钟计数器第一次使用前先建好「每天自动清零」；已存在（409）也视为成功 */
+  async function abEnsure(key) {
+    if (lsGet("wx-ab-" + key) === "1") return true;
+    const r = await fetch(VISIT_API + "/create/" + VISIT_NS + "/" + key + "?initial_value=0&reset_on_new_day=true", { method: "POST", cache: "no-store" });
+    if (r.ok || r.status === 409) { lsSet("wx-ab-" + key, "1"); return true; }
+    return false;
+  }
+
+  function paintVisit(total, online) {
+    const t = document.getElementById("visitTotal");
+    const o = document.getElementById("visitOnline");
+    if (t && total != null) t.textContent = Number(total).toLocaleString("zh-CN");
+    if (o && online != null) o.textContent = String(online);
+  }
+
+  async function visitTick() {
+    if (document.hidden) return;
+    const isOwner = !!lsGet("wx-gh-token");
+    let isNew = false;
+    if (!isOwner && !lsGet("wx-visit-seen")) { lsSet("wx-visit-seen", "1"); isNew = true; }
+    const cur = visitBucket(0);
+    try {
+      if (!isOwner) {
+        // 同一浏览器开了多个标签页时，只让一个标签页负责上报，避免重复计数
+        let leader = true;
+        if (lsGet("wx-visit-ping") === cur) leader = false;
+        else lsSet("wx-visit-ping", cur);
+        if (leader) {
+          if (isNew) await abHit("visitors");
+          if (await abEnsure(cur)) await abHit(cur);
+        }
+      }
+      const [total, a, b] = await Promise.all([abGet("visitors"), abGet(cur), abGet(visitBucket(-1))]);
+      const n = Math.ceil((a + b) / 2);
+      visitLast = { total: total, online: isOwner ? n : Math.max(1, n) };
+      paintVisit(visitLast.total, visitLast.online);
+    } catch (e) {
+      if (!visitLast) paintVisit(null, null); // 服务暂不可用：保持「—」
+    }
+  }
+
+  function initVisitStats() {
+    /* 只在正式站点上统计（本地预览 / 自动化测试不计数，避免把测试浏览器算成访客） */
+    if (!window.__WF_VISIT_FORCE && !/(^|\.)github\.io$/.test(location.hostname)) return;
+    if (visitLast) paintVisit(visitLast.total, visitLast.online);
+    if (visitTimer) return;
+    visitTimer = setInterval(visitTick, 60000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) visitTick(); });
+    visitTick();
   }
 
   /* 「写作后台」入口默认隐藏：只有这台浏览器里保存过 GitHub 令牌、或正在访问 #/admin 时才显示 */
