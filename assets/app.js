@@ -1912,13 +1912,6 @@
     if (e.key === "Escape" && !modal.hidden) closeSearch();
   });
 
-  document.getElementById("themeBtn").addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "paper" ? "night" : "paper";
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem("wx-theme", next); } catch (e) {}
-    document.querySelector('meta[name="theme-color"]').setAttribute("content", next === "night" ? "#121417" : "#f4f1ea");
-  });
-
   document.getElementById("menuBtn").addEventListener("click", () => {
     const menu = document.getElementById("mobileMenu");
     menu.hidden = !menu.hidden;
@@ -1938,6 +1931,14 @@
     if (fn) fn.textContent = name;
     const md = document.querySelector('meta[name="description"]');
     if (md && SITE.description) md.setAttribute("content", name + " —— " + SITE.description);
+    /* 背景图片：设置过 SITE.bgImage 就全站铺图 + 深色遮罩；否则保持纯色 */
+    const bg = String(SITE.bgImage || "").trim();
+    if (bg && (/^https?:\/\//i.test(bg) || /^assets\//.test(bg) || /^\.?\//.test(bg))) {
+      document.documentElement.classList.add("has-bg");
+      document.documentElement.style.setProperty("--wf-bg", 'url("' + bg + '")');
+    } else {
+      document.documentElement.classList.remove("has-bg");
+    }
   })();
   window.addEventListener("hashchange", route);
   route();
