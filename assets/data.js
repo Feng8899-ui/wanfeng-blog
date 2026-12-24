@@ -209,6 +209,7 @@ const CONCERTS = [
 
 const TRAVELS = [
   { date: "2018-08-02", city: "双月湾", spot: "广东双月湾", note: "" },
+  { date: "2021-08-23~2026-09-12", city: "长沙", spot: "上学", note: "" },
   { date: "2023-02-05~2023-02-10", city: "昆明", spot: "云南行", note: "" },
   { date: "2023-02-05~2023-02-10", city: "大理", spot: "云南行", note: "" },
   { date: "2023-02-05~2023-02-10", city: "丽江", spot: "云南行", note: "" },
@@ -221,4 +222,5 @@ const TRAVELS = [
   { date: "2026-09-25~2026-09-27", city: "深圳", spot: "", note: "" },
   { date: "2025-10-02~2025-10-05", city: "中国香港", spot: "", note: "" },
   { date: "2026-05-01~2026-05-05", city: "九江", spot: "江西九江", note: "" },
+  { date: "", city: "至今", spot: "广州", note: "广东广州" },
 ];
