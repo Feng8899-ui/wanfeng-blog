@@ -48,6 +48,84 @@
       .filter((s) => s.title);
   }
 
+  /* 演唱会文本 <-> 数组：每行「日期 | 城市 | 场馆 | 演出 | 备注（| 纬度,经度）」，日期可省略 */
+  const CONCERT_DATE_RES = [
+    /^\d{4}$/,
+    /^\d{4}\d{2}\d{2}$/,
+    /^\d{4}\s*[-./]\s*\d{1,2}$/,
+    /^\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}$/,
+    /^\d{4}\s*年$/,
+    /^\d{4}\s*年\s*\d{1,2}\s*月$/,
+    /^\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日?$/
+  ];
+
+  function isConcertDate(raw) {
+    const s = String(raw || "").trim();
+    return CONCERT_DATE_RES.some((re) => re.test(s));
+  }
+
+  function normConcertDate(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return "";
+    let m = s.match(/^(\d{4})\s*[-./年]\s*(\d{1,2})\s*[-./月]\s*(\d{1,2})\s*日?$/);
+    if (m) return m[1] + "-" + String(m[2]).padStart(2, "0") + "-" + String(m[3]).padStart(2, "0");
+    m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m) return m[1] + "-" + m[2] + "-" + m[3];
+    m = s.match(/^(\d{4})\s*[-./年]?\s*(\d{1,2})\s*月?$/);
+    if (m) return m[1] + "-" + String(m[2]).padStart(2, "0");
+    m = s.match(/^(\d{4})$/);
+    if (m) return m[1];
+    return s;
+  }
+
+  function hasCoord(c) {
+    return !!(c && c.lat != null && c.lat !== "" && c.lng != null && c.lng !== "" &&
+      isFinite(Number(c.lat)) && isFinite(Number(c.lng)));
+  }
+
+  function parseConcertText(text) {
+    const out = [];
+    String(text || "").replace(/\r\n?/g, "\n").split("\n")
+      .map((line) => line.trim()).filter(Boolean)
+      .forEach((line) => {
+        const parts = line.split(/\s*[|｜]\s*/).map((s) => s.trim());
+        if (!parts.length) return;
+        const firstIsDate = isConcertDate(parts[0]);
+        if (parts.length === 1 && firstIsDate) return;
+        let date = "";
+        let rest = parts;
+        if (firstIsDate) { date = normConcertDate(parts[0]); rest = parts.slice(1); }
+        const city = rest[0] || "";
+        const venue = rest[1] || "";
+        const title = rest[2] || "";
+        let note = rest[3] || "";
+        if (!city && !venue && !title && !note) return;
+        const item = { date: date, city: city, venue: venue, title: title, note: note };
+        const extra = rest.slice(4).filter(Boolean);
+        if (extra.length) {
+          const m = extra.length === 1 ? extra[0].match(/^(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)$/) : null;
+          if (m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180) {
+            item.lat = Number(m[1]);
+            item.lng = Number(m[2]);
+          } else {
+            item.note = [note].concat(extra).filter(Boolean).join(" | ");
+          }
+        }
+        out.push(item);
+      });
+    return out;
+  }
+
+  function concertsToText(list) {
+    return (list || []).map((c) => {
+      const cells = [c.date || "", c.city || "", c.venue || "", c.title || "", c.note || ""];
+      if (!cells[0]) cells.shift();
+      if (hasCoord(c)) cells.push(Number(c.lat) + "," + Number(c.lng));
+      while (cells.length && !cells[cells.length - 1]) cells.pop();
+      return cells.join(" | ");
+    }).filter(Boolean).join("\n");
+  }
+
   function parseData(src) {
     const factory = new Function(
       src + "\nreturn {" +
@@ -57,7 +135,8 @@
       " skills: typeof SKILLS !== 'undefined' ? SKILLS : []," +
       " posts: typeof POSTS !== 'undefined' ? POSTS : []," +
       " notes: typeof NOTES !== 'undefined' ? NOTES : []," +
-      " tags: typeof TAGS !== 'undefined' ? TAGS : [] };"
+      " tags: typeof TAGS !== 'undefined' ? TAGS : []," +
+      " concerts: typeof CONCERTS !== 'undefined' ? CONCERTS : [] };"
     );
     const d = factory();
     return {
@@ -80,7 +159,18 @@
         content: String(p.content || "")
       })),
       notes: (d.notes || []).map((n) => ({ date: String(n.date || ""), text: String(n.text || "") })),
-      tags: (d.tags || []).map(String)
+      tags: (d.tags || []).map(String),
+      concerts: (d.concerts || []).map((c) => {
+        const item = {
+          date: String((c && c.date) || ""),
+          city: String((c && c.city) || ""),
+          venue: String((c && c.venue) || ""),
+          title: String((c && c.title) || ""),
+          note: String((c && c.note) || "")
+        };
+        if (hasCoord(c)) { item.lat = Number(c.lat); item.lng = Number(c.lng); }
+        return item;
+      })
     };
   }
 
@@ -131,6 +221,16 @@
     out.push("];");
     out.push("");
     out.push("const TAGS = " + JSON.stringify(d.tags || []) + ";");
+    out.push("");
+    out.push("const CONCERTS = [");
+    const concertList = d.concerts || [];
+    if (!concertList.length) out[out.length - 1] = "const CONCERTS = [];";
+    concertList.forEach((c) => {
+      out.push("  { date: " + q(c.date || "") + ", city: " + q(c.city || "") + ", venue: " + q(c.venue || "") +
+        ", title: " + q(c.title || "") + ", note: " + q(c.note || "") +
+        (hasCoord(c) ? ", lat: " + Number(c.lat) + ", lng: " + Number(c.lng) : "") + " },");
+    });
+    if (concertList.length) out.push("];");
     out.push("");
     return out.join("\n");
   }
@@ -490,7 +590,8 @@
 
   const Core = {
     parseData, serialize, textToHtml, htmlToText, b64encode, b64decode,
-    genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview, autoFormat
+    genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview, autoFormat,
+    concertsToText, parseConcertText
   };
   if (typeof G.AdminCore === "undefined") G.AdminCore = Core;
 
@@ -819,6 +920,17 @@
         <label for="setPlaylist">播放列表 <span class="field-tip">首页播放器的上一首 / 下一首会按这个列表循环切换</span></label>
         <textarea id="setPlaylist" rows="8" spellcheck="false" placeholder="晴天 - 周杰伦 - 4:29">${esc(playlistToText(state.data.playlist))}</textarea>
       </div>
+
+      <div class="admin-panel-head admin-settings-head"><b>演唱会地图</b><span class="admin-hint">一行一场，用 | 分隔；日期可省略，城市会自动在地图上点亮</span></div>
+      <div class="field">
+        <label for="setConcerts">看过的演唱会 <span class="field-tip">格式：日期 | 城市 | 场馆 | 演出 | 备注（备注可省略；最后可再加一格「纬度,经度」精确到场馆）</span></label>
+        <textarea id="setConcerts" rows="6" spellcheck="false" placeholder="2024-05-18 | 上海 | 梅赛德斯-奔驰文化中心 | 周杰伦 嘉年华世界巡回演唱会 | 内场第三排">${esc(concertsToText(state.data.concerts))}</textarea>
+      </div>
+      <div class="field">
+        <label for="setMapKey">腾讯地图 Key <span class="field-tip">只在「演唱会」页用的地图需要；留空则只显示城市列表和时间线</span></label>
+        <input id="setMapKey" type="text" value="${esc((state.data.site && state.data.site.tmapKey) || "")}" placeholder="请到腾讯位置服务平台官网申请自己的 key 后替换此处占位符" spellcheck="false" autocomplete="off" />
+      </div>
+      <p class="admin-hint admin-hint-block">地图使用腾讯地图 GL JS（JavaScript API GL）。申请 Key：打开 <a href="https://lbs.qq.com/" target="_blank" rel="noopener">lbs.qq.com</a> 登录 →「控制台」→「应用管理」→「我的应用」→「创建应用」→「添加 Key」，勾选「Web 端 (JavaScript API GL)」、不勾任何产品；把生成的 Key 填进上面这一栏，并建议在 Key 设置里把域名白名单设为 <code>feng8899-ui.github.io</code>（Key 会写进公开的 data.js，白名单能防止被别人盗用）。城市按内置的常见城市坐标自动打点；没收录的写成附近城市名，或在末尾补一格经纬度。</p>
 
       <div class="admin-actions">
         <button class="btn btn-primary" data-act="save-settings" ${state.busy ? "disabled" : ""}>${state.busy ? "提交中…" : "保存并发布"}</button>
@@ -1371,10 +1483,18 @@
       render();
       return;
     }
+    const concerts = parseConcertText(g("setConcerts"));
+    const mapKey = g("setMapKey").trim();
+    if (mapKey && !/^[A-Za-z0-9_-]{12,}$/.test(mapKey)) {
+      state.msg = { type: "err", text: "腾讯地图 Key 格式看起来不对：应是一串字母、数字和短横线（例如 XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX）。暂时留空也可以，演唱会页会显示配置提示。" };
+      render();
+      return;
+    }
     const prevSite = Object.assign({}, state.data.site);
     const prevTags = state.data.tags.slice();
     const prevPlaylist = state.data.playlist.slice();
     const prevTrack = Object.assign({}, state.data.track);
+    const prevConcerts = state.data.concerts.slice();
     const first = playlist[0];
     state.data.site = Object.assign({}, state.data.site, {
       name: name,
@@ -1385,10 +1505,12 @@
       avatar: g("setAvatar").trim(),
       intro: g("setIntro").trim(),
       likes: g("setLikes").trim(),
-      contact: g("setContact").trim()
+      contact: g("setContact").trim(),
+      tmapKey: mapKey
     });
     state.data.tags = tags;
     state.data.playlist = playlist;
+    state.data.concerts = concerts;
     state.data.track = Object.assign({}, state.data.track, {
       title: first.title,
       artist: first.artist,
@@ -1410,6 +1532,7 @@
       state.data.tags = prevTags;
       state.data.playlist = prevPlaylist;
       state.data.track = prevTrack;
+      state.data.concerts = prevConcerts;
       state.busy = false;
       state.msg = { type: "err", text: friendlyError(err) };
     }
