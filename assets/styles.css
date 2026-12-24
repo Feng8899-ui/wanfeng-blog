@@ -64,7 +64,7 @@ html[data-theme="paper"] .brand-mark { color: var(--ink); }
 .brand-text { display: grid; gap: 1px; }
 .brand-name { font: 600 15px/1.2 var(--serif); letter-spacing: .08em; color: var(--nav-ink); }
 .brand-sub { font: 500 8px/1.2 var(--sans); letter-spacing: .18em; color: var(--nav-muted); }
-.nav-links { display: flex; gap: 26px; margin: 0 0 0 auto; padding: 0; list-style: none; }
+.nav-links { display: flex; gap: 22px; margin: 0 0 0 auto; padding: 0; list-style: none; }
 .nav-links a {
   position: relative;
   font: 500 12.5px/1 var(--serif);
@@ -257,6 +257,57 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 .about-item b { font: 600 11px/1.6 var(--sans); color: var(--accent); flex: none; width: 70px; }
 .about-item span { font: 400 13px/1.7 var(--serif); }
 
+/* ---------- 演唱会地图 #/concerts ---------- */
+.concert-layout { display: grid; grid-template-columns: minmax(0, 1fr) 272px; gap: 18px; align-items: start; max-width: 1000px; }
+.concert-map-card { padding: 18px 18px 16px; }
+.concert-map-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 12px; padding: 0 4px; }
+.concert-map-title { display: grid; gap: 4px; min-width: 0; }
+.concert-map-title b { font: 600 14px/1.2 var(--serif); letter-spacing: .08em; }
+.concert-map-title span { font: 500 10px/1.4 var(--sans); color: var(--ink-60); }
+.concert-map-legend { font: 500 10px/1 var(--sans); color: var(--ink-60); white-space: nowrap; }
+.concert-map { width: 100%; height: 440px; border-radius: 12px; overflow: hidden; background: #e7e2d8; }
+.concert-map[hidden] { display: none; }
+.concert-map-status { display: grid; place-items: center; min-height: 220px; padding: 28px 24px; border: 1px dashed var(--ink-26); border-radius: 12px; text-align: center; font: 500 12px/1.9 var(--sans); color: var(--ink-60); }
+.concert-map-status > div { max-width: 470px; }
+.concert-map-status[hidden] { display: none; }
+.concert-map-status a { color: var(--accent); border-bottom: 1px solid var(--ink-26); }
+.concert-map-note { margin: 10px 4px 0; font: 500 10.5px/1.6 var(--sans); color: var(--ink-60); }
+.concert-side { gap: 18px; }
+.concert-city-chips { display: flex; flex-wrap: wrap; gap: 7px; }
+.concert-city-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--ink-14); background: transparent; color: var(--ink); border-radius: 999px; padding: 6px 11px; font: 600 11px/1 var(--sans); cursor: pointer; transition: border-color .2s, color .2s, background .2s; }
+.concert-city-chip span { font: 600 9px/1 var(--sans); color: var(--ink-60); }
+.concert-city-chip:hover, .concert-city-chip.active { border-color: var(--accent); color: var(--accent); background: rgba(255, 255, 255, .45); }
+.concert-timeline { max-width: 1000px; }
+.concert-timeline .group-title { display: flex; align-items: baseline; gap: 10px; }
+.concert-timeline .group-title span { font: 500 10px/1 var(--sans); color: var(--nav-muted); letter-spacing: .04em; }
+.concert-list { padding: 6px 22px; }
+.concert-row { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 14px; align-items: start; width: 100%; padding: 13px 0; border: 0; border-bottom: 1px solid var(--ink-08); background: transparent; color: var(--ink); text-align: left; cursor: pointer; font-family: inherit; }
+.concert-row:last-child { border-bottom: 0; }
+.concert-row:hover .concert-main b { color: var(--accent); }
+.concert-row.no-coord { cursor: default; opacity: .78; }
+.concert-row.no-coord:hover .concert-main b { color: inherit; }
+.concert-date { font: 600 11px/1.6 var(--sans); color: var(--ink-60); letter-spacing: .02em; padding-top: 1px; }
+.concert-main { display: grid; gap: 3px; min-width: 0; }
+.concert-main b { font: 600 13px/1.5 var(--sans); transition: color .2s; overflow-wrap: anywhere; }
+.concert-main em { font: 500 10.5px/1.4 var(--sans); font-style: normal; color: var(--ink-60); overflow-wrap: anywhere; }
+.concert-note { font: 400 11.5px/1.6 var(--serif); color: var(--ink-60); overflow-wrap: anywhere; }
+.concert-empty { max-width: 640px; display: grid; gap: 8px; }
+.concert-empty b { font: 600 16px/1.4 var(--serif); }
+.concert-empty p { margin: 0; font: 400 13px/1.8 var(--serif); color: var(--ink-60); }
+.concert-empty a { color: var(--accent); border-bottom: 1px solid var(--ink-26); }
+
+/* 地图信息窗（TMap InfoWindow 内部 DOM，独立指定颜色，不依赖站点主题） */
+.concert-popup { min-width: 190px; max-width: 260px; color: #292622; font-family: var(--sans); padding: 2px 2px 4px; }
+.concert-popup-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding-bottom: 7px; margin-bottom: 8px; border-bottom: 1px solid rgba(41, 38, 34, .14); }
+.concert-popup-head b { font: 600 13px/1.2 var(--serif); letter-spacing: .04em; }
+.concert-popup-head span { font: 600 10px/1 var(--sans); color: #a84f66; }
+.concert-popup ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.concert-popup li { display: grid; gap: 2px; }
+.concert-popup .ci-date { font: 600 9.5px/1.5 var(--sans); color: #61584f; letter-spacing: .04em; }
+.concert-popup li b { font: 600 11.5px/1.5 var(--sans); color: #292622; }
+.concert-popup li em { font: 500 10px/1.4 var(--sans); font-style: normal; color: #61584f; }
+.concert-popup li p { margin: 0; font: 400 10.5px/1.5 var(--serif); color: #61584f; }
+
 .site-footer { max-width: 1240px; margin: 0 auto; padding: 0 28px 34px; display: flex; gap: 10px; font: 500 10px/1 var(--sans); color: var(--nav-muted); }
 .footer-dot { opacity: .5; }
 
@@ -330,6 +381,7 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 .editor-fmt-bar .btn { flex: none; }
 .admin-hint.is-ok { color: #2c6440; }
 .admin-hint.is-err { color: #9d3a30; }
+.admin-hint a, .field-tip a { color: var(--accent); border-bottom: 1px solid var(--ink-26); }
 .field textarea.drop-target { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(138,111,78,.18); background: #f3ece1; }
 .row-2, .row-3 { display: grid; gap: 14px; }
 .row-2 { grid-template-columns: 1fr 1fr; }
@@ -368,6 +420,8 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 @media (max-width: 1080px) {
   .home-grid { grid-template-columns: 240px minmax(0, 1fr); }
   .col-right { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); }
+  .concert-layout { grid-template-columns: minmax(0, 1fr) 240px; }
+  .nav-links { gap: 17px; }
 }
 @media (max-width: 760px) {
   .nav { padding: 0 18px; height: 60px; }
@@ -381,6 +435,12 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
   .page-title { font-size: 24px; }
   .content-card { padding: 24px 20px; }
   .about-grid { grid-template-columns: 1fr; }
+  .concert-layout { grid-template-columns: minmax(0, 1fr); }
+  .concert-map { height: 320px; }
+  .concert-map-card { padding: 14px 12px 12px; }
+  .concert-map-head { flex-wrap: wrap; gap: 6px; }
+  .concert-row { grid-template-columns: 64px minmax(0, 1fr); gap: 10px; }
+  .concert-list { padding: 4px 16px; }
   .admin-panel { padding: 18px 16px; }
   .admin-panel-head { flex-wrap: wrap; }
   .admin-panel-head b { white-space: nowrap; }
