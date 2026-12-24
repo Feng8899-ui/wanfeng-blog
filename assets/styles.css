@@ -266,44 +266,8 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 .concert-map-title b { font: 600 14px/1.2 var(--serif); letter-spacing: .08em; }
 .concert-map-title span { font: 500 10px/1.4 var(--sans); color: var(--ink-60); }
 .concert-map-legend { font: 500 10px/1 var(--sans); color: var(--ink-60); white-space: nowrap; }
-.concert-map-wrap { position: relative; isolation: isolate; }
 .concert-map { width: 100%; height: 440px; border-radius: 12px; overflow: hidden; background: #e7e2d8; }
 .concert-map[hidden] { display: none; }
-/* 足迹轨迹：盖在地图上的「会走路的折线」画布 + 左上角状态条 */
-.concert-route-canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
-.concert-route-bar {
-  position: absolute; left: 12px; top: 12px; z-index: 1200;
-  display: inline-flex; align-items: center; gap: 7px;
-  max-width: calc(100% - 92px);
-  padding: 4px 5px 4px 11px;
-  border-radius: 999px;
-  background: rgba(255, 251, 245, 0.93);
-  border: 1px solid rgba(41, 38, 34, 0.1);
-  box-shadow: 0 4px 14px rgba(41, 38, 34, 0.13);
-  -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px);
-  color: #3a332d;
-  font: 500 11px/1.3 var(--sans);
-  pointer-events: auto;
-}
-.concert-route-bar[hidden] { display: none; }
-.concert-route-bar[data-mode="away"] { cursor: pointer; }
-.concert-route-bar[data-mode="away"]:hover { border-color: rgba(168, 80, 58, 0.35); }
-.concert-route-live { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--route-accent, #c2503a); }
-.concert-route-live::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid var(--route-accent, #c2503a); opacity: 0; animation: routePing 1.8s ease-out infinite; }
-.concert-route-bar[data-mode="paused"] .concert-route-live,
-.concert-route-bar[data-mode="away"] .concert-route-live { background: #b3a89c; }
-.concert-route-bar[data-mode="paused"] .concert-route-live::after,
-.concert-route-bar[data-mode="away"] .concert-route-live::after { animation: none; opacity: 0; }
-@keyframes routePing { 0% { transform: scale(.6); opacity: .75; } 100% { transform: scale(1.9); opacity: 0; } }
-.concert-route-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .01em; }
-.concert-route-btn { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #5a5047; cursor: pointer; transition: background .2s, color .2s; }
-.concert-route-btn:hover { background: rgba(41, 38, 34, 0.08); color: var(--route-accent, #a8503a); }
-.concert-route-btn:focus-visible { outline: 2px solid var(--route-accent, #a8503a); outline-offset: 1px; }
-.concert-route-btn[hidden] { display: none; }
-.concert-route-btn .icon-play { display: none; }
-.concert-route-btn.is-play .icon-pause { display: none; }
-.concert-route-btn.is-play .icon-play { display: block; }
-@media (prefers-reduced-motion: reduce) { .concert-route-live::after { animation: none; } }
 .concert-map-status { display: grid; place-items: center; min-height: 220px; padding: 28px 24px; border: 1px dashed var(--ink-26); border-radius: 12px; text-align: center; font: 500 12px/1.9 var(--sans); color: var(--ink-60); }
 .concert-map-status > div { max-width: 470px; }
 .concert-map-status[hidden] { display: none; }
@@ -376,6 +340,32 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 .search-item b { display: block; font: 600 12px/1.5 var(--sans); margin-bottom: 4px; }
 .search-item span { font: 500 10px/1.4 var(--sans); color: var(--ink-60); }
 .search-empty { padding: 26px 10px; text-align: center; font: 500 11px/1.6 var(--sans); color: var(--ink-60); }
+
+/* ---------- 访问口令（内容加密）锁屏 ---------- */
+body.wf-locked > .site-header,
+body.wf-locked > #app,
+body.wf-locked > .site-footer,
+body.wf-locked > .search-modal { display: none !important; }
+.site-lock { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 24px; background: var(--bg); color: var(--nav-ink); overflow-y: auto; }
+.lock-card { width: min(360px, 100%); display: grid; justify-items: center; text-align: center; padding: 34px 28px 24px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--nav-ink) 14%, transparent); background: color-mix(in srgb, var(--nav-ink) 4%, var(--bg)); box-shadow: 0 24px 70px rgba(0, 0, 0, .28); }
+.lock-mark { width: 46px; height: 46px; display: grid; place-items: center; border-radius: 50%; background: var(--paper); color: #121417; margin-bottom: 16px; }
+html[data-theme="paper"] .lock-mark { background: var(--ink); color: var(--paper); }
+.lock-kicker { font: 500 9px/1 var(--sans); letter-spacing: .22em; color: var(--nav-muted); margin-bottom: 12px; }
+.lock-title { margin: 0 0 8px; font: 600 20px/1.4 var(--serif); letter-spacing: .05em; color: var(--nav-ink); }
+.lock-desc { margin: 0 0 22px; font: 400 12px/1.8 var(--serif); color: var(--nav-muted); }
+.lock-field { width: 100%; text-align: left; display: grid; gap: 7px; margin-bottom: 12px; }
+.lock-field label { font: 600 10px/1.4 var(--sans); letter-spacing: .08em; color: var(--nav-muted); }
+.lock-field input { width: 100%; border: 1px solid color-mix(in srgb, var(--nav-ink) 22%, transparent); background: color-mix(in srgb, var(--nav-ink) 5%, var(--bg)); border-radius: 10px; padding: 11px 13px; font: 500 13px/1.4 var(--sans); color: var(--nav-ink); outline: none; letter-spacing: .04em; transition: border-color .2s, box-shadow .2s; }
+.lock-field input:focus { border-color: var(--accent-soft); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent-soft) 22%, transparent); }
+.lock-submit { width: 100%; margin-top: 2px; padding: 12px 16px; border: 0; border-radius: 10px; background: var(--paper); color: #121417; font: 600 12.5px/1 var(--sans); letter-spacing: .08em; cursor: pointer; transition: opacity .2s; }
+.lock-submit:hover { opacity: .86; }
+.lock-submit:disabled { opacity: .55; cursor: wait; }
+html[data-theme="paper"] .lock-submit { background: var(--ink); color: var(--paper); }
+.lock-msg { min-height: 18px; margin-top: 10px; font: 500 11.5px/1.6 var(--sans); color: #e08a7f; }
+html[data-theme="paper"] .lock-msg { color: #a03c32; }
+.lock-msg:empty { display: none; }
+.lock-foot { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--nav-ink) 10%, transparent); width: 100%; font: 400 10.5px/1.6 var(--sans); color: var(--nav-muted); }
+.footer-link[hidden] { display: none; }
 
 /* ---------- 写作后台 #/admin ---------- */
 .footer-link { margin-left: auto; color: var(--nav-muted); border-bottom: 1px dashed transparent; transition: color .2s, border-color .2s; }
@@ -492,8 +482,6 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
   .concert-map { height: 320px; }
   .concert-map-card { padding: 14px 12px 12px; }
   .concert-map-head { flex-wrap: wrap; gap: 6px; }
-  .concert-route-bar { left: 10px; top: 10px; gap: 5px; padding: 3px 4px 3px 9px; font-size: 10.5px; max-width: calc(100% - 74px); }
-  .concert-route-btn { width: 22px; height: 22px; }
   .home-concert { padding: 14px 12px 12px; }
   .home-concert-map { height: 180px; }
   .home-concert-status { min-height: 130px; }
