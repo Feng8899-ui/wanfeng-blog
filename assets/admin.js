@@ -63,6 +63,15 @@
     return null;
   }
 
+  // 省略年份的月日：1.24 / 1月24日 / 4.2 / 10/7，配合区间起点年份补全
+  function parseMonthDay(raw, year) {
+    const m = String(raw || "").trim().match(/^(\d{1,2})\s*[-./月]\s*(\d{1,2})\s*日?$/);
+    if (!m) return null;
+    const mm = Number(m[1]), dd = Number(m[2]);
+    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+    return { y: year, m: mm, d: dd };
+  }
+
   function concertDayText(p) {
     if (!p) return "";
     const pad = (n) => String(n).padStart(2, "0");
@@ -86,6 +95,8 @@
       const a = parseConcertDay(dashRange[1]);
       if (a) {
         if (/^\d{1,2}\s*日?$/.test(dashRange[2])) return concertDayText(a) + "~" + String(parseInt(dashRange[2], 10)).padStart(2, "0");
+        const bShort = parseMonthDay(dashRange[2], a.y);
+        if (bShort) return concertDayText(a) + "~" + concertDayText(bShort);
         const b = parseConcertDay(dashRange[2]);
         if (b) return concertDayText(a) + "~" + concertDayText(b);
       }
@@ -118,6 +129,8 @@
       const a = parseConcertDay(range[0]);
       if (a) {
         if (/^\d{1,2}\s*日?$/.test(range[1])) return concertDayText(a) + "~" + String(parseInt(range[1], 10)).padStart(2, "0");
+        const bShort = parseMonthDay(range[1], a.y);
+        if (bShort) return concertDayText(a) + "~" + concertDayText(bShort);
         const b = parseConcertDay(range[1]);
         if (b) return concertDayText(a) + "~" + concertDayText(b);
       }
@@ -181,6 +194,49 @@
     }).filter(Boolean).join("\n");
   }
 
+  /* 旅游文本 <-> 数组：每行「日期 | 城市 | 景点 / 行程 | 备注（| 纬度,经度）」，日期可省略 */
+  function parseTravelText(text) {
+    const out = [];
+    String(text || "").replace(/\r\n?/g, "\n").split("\n")
+      .map((line) => line.trim()).filter(Boolean)
+      .forEach((line) => {
+        const parts = line.split(/\s*[|｜]\s*/).map((s) => s.trim());
+        if (!parts.length) return;
+        const firstIsDate = isConcertDate(parts[0]);
+        if (parts.length === 1 && firstIsDate) return;
+        let date = "";
+        let rest = parts;
+        if (firstIsDate) { date = normConcertDate(parts[0]); rest = parts.slice(1); }
+        const city = rest[0] || "";
+        const spot = rest[1] || "";
+        let note = rest[2] || "";
+        if (!city && !spot && !note) return;
+        const item = { date: date, city: city, spot: spot, note: note };
+        const extra = rest.slice(3).filter(Boolean);
+        if (extra.length) {
+          const m = extra.length === 1 ? extra[0].match(/^(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)$/) : null;
+          if (m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180) {
+            item.lat = Number(m[1]);
+            item.lng = Number(m[2]);
+          } else {
+            item.note = [note].concat(extra).filter(Boolean).join(" | ");
+          }
+        }
+        out.push(item);
+      });
+    return out;
+  }
+
+  function travelsToText(list) {
+    return (list || []).map((c) => {
+      const cells = [c.date || "", c.city || "", c.spot || "", c.note || ""];
+      if (!cells[0]) cells.shift();
+      if (hasCoord(c)) cells.push(Number(c.lat) + "," + Number(c.lng));
+      while (cells.length && !cells[cells.length - 1]) cells.pop();
+      return cells.join(" | ");
+    }).filter(Boolean).join("\n");
+  }
+
   function parseData(src) {
     const factory = new Function(
       src + "\nreturn {" +
@@ -191,7 +247,8 @@
       " posts: typeof POSTS !== 'undefined' ? POSTS : []," +
       " notes: typeof NOTES !== 'undefined' ? NOTES : []," +
       " tags: typeof TAGS !== 'undefined' ? TAGS : []," +
-      " concerts: typeof CONCERTS !== 'undefined' ? CONCERTS : [] };"
+      " concerts: typeof CONCERTS !== 'undefined' ? CONCERTS : []" +
+      ", travels: typeof TRAVELS !== 'undefined' ? TRAVELS : [] };"
     );
     const d = factory();
     return {
@@ -221,6 +278,16 @@
           city: String((c && c.city) || ""),
           venue: String((c && c.venue) || ""),
           title: String((c && c.title) || ""),
+          note: String((c && c.note) || "")
+        };
+        if (hasCoord(c)) { item.lat = Number(c.lat); item.lng = Number(c.lng); }
+        return item;
+      }),
+      travels: (d.travels || []).map((c) => {
+        const item = {
+          date: String((c && c.date) || ""),
+          city: String((c && c.city) || ""),
+          spot: String((c && c.spot) || ""),
           note: String((c && c.note) || "")
         };
         if (hasCoord(c)) { item.lat = Number(c.lat); item.lng = Number(c.lng); }
@@ -286,6 +353,16 @@
         (hasCoord(c) ? ", lat: " + Number(c.lat) + ", lng: " + Number(c.lng) : "") + " },");
     });
     if (concertList.length) out.push("];");
+    out.push("");
+    const travelList = d.travels || [];
+    out.push("const TRAVELS = [");
+    if (!travelList.length) out[out.length - 1] = "const TRAVELS = [];";
+    travelList.forEach((c) => {
+      out.push("  { date: " + q(c.date || "") + ", city: " + q(c.city || "") + ", spot: " + q(c.spot || "") +
+        ", note: " + q(c.note || "") +
+        (hasCoord(c) ? ", lat: " + Number(c.lat) + ", lng: " + Number(c.lng) : "") + " },");
+    });
+    if (travelList.length) out.push("];");
     out.push("");
     return out.join("\n");
   }
@@ -646,7 +723,7 @@
   const Core = {
     parseData, serialize, textToHtml, htmlToText, b64encode, b64decode,
     genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview, autoFormat,
-    concertsToText, parseConcertText
+    concertsToText, parseConcertText, travelsToText, parseTravelText
   };
   if (typeof G.AdminCore === "undefined") G.AdminCore = Core;
 
@@ -1024,14 +1101,19 @@
         <label for="setConcerts">看过的演唱会 <span class="field-tip">格式：日期 | 城市 | 场馆 | 演出 | 备注（备注可省略；最后可再加一格「纬度,经度」精确到场馆）</span></label>
         <textarea id="setConcerts" rows="6" spellcheck="false" placeholder="2024-05-18 | 上海 | 梅赛德斯-奔驰文化中心 | 周杰伦 嘉年华世界巡回演唱会 | 内场第三排">${esc(concertsToText(state.data.concerts))}</textarea>
       </div>
+      <div class="admin-panel-head admin-settings-head"><b>旅游地图</b><span class="admin-hint">一行一处，用 | 分隔；日期可省略，也可只写到月份（2025-05），城市会自动点亮并按第一次去的先后连成旅行轨迹</span></div>
       <div class="field">
-        <label for="setMapKey">腾讯地图 Key <span class="field-tip">只在「演唱会」页用的地图需要；留空则只显示城市列表和时间线</span></label>
+        <label for="setTravels">去过的地方 <span class="field-tip">格式：日期 | 城市 | 景点 / 行程 | 备注（景点、备注可省略；最后可再加一格「纬度,经度」精确定位）</span></label>
+        <textarea id="setTravels" rows="6" spellcheck="false" placeholder="2025-05-01 | 大理 | 洱海 · 大理古城 | 环洱海骑行&#10;2024-10 | 成都 | 宽窄巷子 · 大熊猫基地&#10;2023-08 | 东京 | 浅草寺 · 涩谷">${esc(travelsToText(state.data.travels))}</textarea>
+      </div>
+      <div class="field">
+        <label for="setMapKey">腾讯地图 Key <span class="field-tip">「演唱会」和「旅行」两张地图共用这个 Key；留空则只显示城市列表和时间线</span></label>
         <input id="setMapKey" type="text" value="${esc((state.data.site && state.data.site.tmapKey) || "")}" placeholder="请到腾讯位置服务平台官网申请自己的 key 后替换此处占位符" spellcheck="false" autocomplete="off" />
       </div>
-      <p class="admin-hint admin-hint-block">地图使用腾讯地图 GL JS（JavaScript API GL）。申请 Key：打开 <a href="https://lbs.qq.com/" target="_blank" rel="noopener">lbs.qq.com</a> 登录 →「控制台」→「应用管理」→「我的应用」→「创建应用」→「添加 Key」，勾选「Web 端 (JavaScript API GL)」、不勾任何产品；把生成的 Key 填进上面这一栏，并建议在 Key 设置里把域名白名单设为 <code>feng8899-ui.github.io</code>（Key 会写进公开的 data.js，白名单能防止被别人盗用）。城市按内置的常见城市坐标自动打点；没收录的写成附近城市名，或在末尾补一格经纬度。</p>
+      <p class="admin-hint admin-hint-block">地图使用腾讯地图 GL JS（JavaScript API GL）。申请 Key：打开 <a href="https://lbs.qq.com/" target="_blank" rel="noopener">lbs.qq.com</a> 登录 →「控制台」→「应用管理」→「我的应用」→「创建应用」→「添加 Key」，勾选「Web 端 (JavaScript API GL)」、不勾任何产品；把生成的 Key 填进上面这一栏，并建议在 Key 设置里把域名白名单设为 <code>feng8899-ui.github.io</code>（Key 会写进公开的 data.js，白名单能防止被别人盗用）。城市按内置的常见城市坐标自动打点（旅行还内置了大理、丽江、敦煌、东京、巴黎等 100 多个热门目的地）；没收录的写成附近城市名，或在末尾补一格经纬度。</p>
 
       <div class="admin-panel-head admin-settings-head"><b>访问权限</b><span class="admin-hint">${state.locked ? "当前：已加密 —— 访客需要输入访问口令才能看到内容" : "当前：公开 —— 任何拿到链接的人都能查看内容"}</span></div>
-      <p class="admin-hint admin-hint-block">设置后，文章、随笔、演唱会记录等所有内容会在提交前用你的口令加密，再写入 <code>assets/data.js</code>：别人即使打开链接或翻看仓库文件，没有口令也读不到内容。访客始终无法修改内容——改写需要你的 GitHub 令牌。<b>口令忘记无法找回</b>，请记牢；本机浏览器会记住解锁状态，换设备或清除浏览器数据后需重新输入一次。</p>
+      <p class="admin-hint admin-hint-block">设置后，文章、随笔、演唱会与旅行记录等所有内容会在提交前用你的口令加密，再写入 <code>assets/data.js</code>：别人即使打开链接或翻看仓库文件，没有口令也读不到内容。访客始终无法修改内容——改写需要你的 GitHub 令牌。<b>口令忘记无法找回</b>，请记牢；本机浏览器会记住解锁状态，换设备或清除浏览器数据后需重新输入一次。</p>
       <div class="row-2">
         <div class="field"><label for="setLockPass">${state.locked ? "修改访问口令" : "设置访问口令"} <span class="field-tip">${state.locked ? "留空表示保持当前口令不变" : "至少 6 位；留空保存则保持公开"}</span></label><input id="setLockPass" type="password" placeholder="${state.locked ? "输入新口令" : "输入访问口令（至少 6 位）"}" autocomplete="new-password" spellcheck="false" /></div>
         <div class="field"><label for="setLockPass2">再输入一次</label><input id="setLockPass2" type="password" placeholder="重复访问口令" autocomplete="new-password" spellcheck="false" /></div>
@@ -1590,16 +1672,17 @@
       return;
     }
     const concerts = parseConcertText(g("setConcerts"));
+    const travels = parseTravelText(g("setTravels"));
     const mapKey = g("setMapKey").trim();
     if (mapKey && !/^[A-Za-z0-9_-]{12,}$/.test(mapKey)) {
       state.msg = { type: "err", text: "腾讯地图 Key 格式看起来不对：应是一串字母、数字和短横线（例如 XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX）。暂时留空也可以，演唱会页会显示配置提示。" };
       render();
       return;
     }
-    const lockPass = (document.getElementById("setLockPass") || {}).value || "";
-    const lockPass2 = (document.getElementById("setLockPass2") || {}).value || "";
-    if (lockPass.trim() || lockPass2.trim()) {
-      if (lockPass.trim().length < 6) {
+    const lockPass = ((document.getElementById("setLockPass") || {}).value || "").trim();
+    const lockPass2 = ((document.getElementById("setLockPass2") || {}).value || "").trim();
+    if (lockPass || lockPass2) {
+      if (lockPass.length < 6) {
         state.msg = { type: "err", text: "访问口令至少要 6 位（前后空格会自动去掉）。" };
         render();
         return;
@@ -1620,6 +1703,7 @@
     const prevPlaylist = state.data.playlist.slice();
     const prevTrack = Object.assign({}, state.data.track);
     const prevConcerts = state.data.concerts.slice();
+    const prevTravels = (state.data.travels || []).slice();
     const first = playlist[0];
     state.data.site = Object.assign({}, state.data.site, {
       name: name,
@@ -1636,6 +1720,7 @@
     state.data.tags = tags;
     state.data.playlist = playlist;
     state.data.concerts = concerts;
+    state.data.travels = travels;
     state.data.track = Object.assign({}, state.data.track, {
       title: first.title,
       artist: first.artist,
@@ -1648,10 +1733,10 @@
     state.msg = null;
     render();
     try {
-      await publish("更新站点设置", lockPass.trim() ? { mode: "newpass", pass: lockPass.trim() } : undefined);
+      await publish("更新站点设置", lockPass ? { mode: "newpass", pass: lockPass } : undefined);
       state.busy = false;
       state.avatarPreview = null;
-      state.msg = { type: "ok", text: lockPass.trim()
+      state.msg = { type: "ok", text: lockPass
         ? "设置已提交：访问口令已更新（内容已用新口令加密），约 1 分钟后线上生效。新口令请记牢，本机浏览器已记住。"
         : "设置已提交到 GitHub，约 1 分钟后线上生效。" };
     } catch (err) {
@@ -1660,6 +1745,7 @@
       state.data.playlist = prevPlaylist;
       state.data.track = prevTrack;
       state.data.concerts = prevConcerts;
+      state.data.travels = prevTravels;
       state.busy = false;
       state.msg = { type: "err", text: friendlyError(err) };
     }
