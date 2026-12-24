@@ -63,6 +63,15 @@
     return null;
   }
 
+  // 省略年份的月日：1.24 / 1月24日 / 4.2 / 10/7，配合区间起点年份补全
+  function parseMonthDay(raw, year) {
+    const m = String(raw || "").trim().match(/^(\d{1,2})\s*[-./月]\s*(\d{1,2})\s*日?$/);
+    if (!m) return null;
+    const mm = Number(m[1]), dd = Number(m[2]);
+    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
+    return { y: year, m: mm, d: dd };
+  }
+
   function concertDayText(p) {
     if (!p) return "";
     const pad = (n) => String(n).padStart(2, "0");
@@ -86,6 +95,8 @@
       const a = parseConcertDay(dashRange[1]);
       if (a) {
         if (/^\d{1,2}\s*日?$/.test(dashRange[2])) return concertDayText(a) + "~" + String(parseInt(dashRange[2], 10)).padStart(2, "0");
+        const bShort = parseMonthDay(dashRange[2], a.y);
+        if (bShort) return concertDayText(a) + "~" + concertDayText(bShort);
         const b = parseConcertDay(dashRange[2]);
         if (b) return concertDayText(a) + "~" + concertDayText(b);
       }
@@ -118,6 +129,8 @@
       const a = parseConcertDay(range[0]);
       if (a) {
         if (/^\d{1,2}\s*日?$/.test(range[1])) return concertDayText(a) + "~" + String(parseInt(range[1], 10)).padStart(2, "0");
+        const bShort = parseMonthDay(range[1], a.y);
+        if (bShort) return concertDayText(a) + "~" + concertDayText(bShort);
         const b = parseConcertDay(range[1]);
         if (b) return concertDayText(a) + "~" + concertDayText(b);
       }

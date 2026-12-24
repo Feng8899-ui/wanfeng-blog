@@ -691,6 +691,7 @@
     "鼓浪屿": [24.4470, 118.0670], "平潭": [25.5000, 119.7900], "高雄": [22.6270, 120.3020],
     "花莲": [23.9770, 121.6040], "垦丁": [21.9460, 120.7990], "日月潭": [23.8580, 120.9150],
     "九份": [25.1100, 121.8440], "林芝": [29.6490, 94.3620], "日喀则": [29.2670, 88.8810],
+    "双月湾": [22.5800, 114.8300], "九江": [29.7110, 116.0010],
     // 境外热门目的地
     "东京": [35.6762, 139.6503], "大阪": [34.6937, 135.5023], "京都": [35.0116, 135.7681],
     "奈良": [34.6851, 135.8048], "北海道": [43.0618, 141.3545], "札幌": [43.0618, 141.3545],
@@ -772,12 +773,18 @@
       Math.abs(Number(c.lat)) <= 90 && Math.abs(Number(c.lng)) <= 180;
   }
 
+  // 同日期时保持数据里的原始录入顺序（例如「昆明 大理 丽江」按先后连线，而不是按城市名排序）
+  function placeIdxTie(a, b) {
+    if (a && b && a.idx != null && b.idx != null) return a.idx - b.idx;
+    return String((a && a.city) || "").localeCompare(String((b && b.city) || ""));
+  }
+
   function sortPlaceList(list) {
     list.sort((a, b) => {
-      if (a.sort && b.sort) return b.sort.localeCompare(a.sort) || String(a.city).localeCompare(String(b.city));
+      if (a.sort && b.sort) return b.sort.localeCompare(a.sort) || placeIdxTie(a, b);
       if (a.sort) return -1;
       if (b.sort) return 1;
-      return String(a.city).localeCompare(String(b.city));
+      return placeIdxTie(a, b);
     });
     return list;
   }
@@ -793,6 +800,7 @@
       const date = String(c.date || "").trim();
       list.push({
         id: String(c.id || ("concert-" + i)),
+        idx: i,
         date: date,
         sort: concertSortKey(date),
         city: city,
@@ -817,6 +825,7 @@
       const date = String(c.date || "").trim();
       list.push({
         id: String(c.id || ("travel-" + i)),
+        idx: i,
         date: date,
         sort: concertSortKey(date),
         city: city,
@@ -836,7 +845,7 @@
       if (!map[c.city]) { map[c.city] = { city: c.city, coord: c.coord, items: [] }; names.push(c.city); }
       map[c.city].items.push(c);
     });
-    names.sort((a, b) => String((map[b].items[0] || {}).sort || "").localeCompare(String((map[a].items[0] || {}).sort || "")) || a.localeCompare(b));
+    names.sort((a, b) => String((map[b].items[0] || {}).sort || "").localeCompare(String((map[a].items[0] || {}).sort || "")) || placeIdxTie(map[a].items[0], map[b].items[0]));
     return names.map((n) => map[n]);
   }
 
@@ -993,20 +1002,22 @@
     const stops = [];
     (cities || []).forEach((c) => {
       if (!c || !c.coord) return;
-      const dated = (c.items || []).filter((x) => x.sort).sort((a, b) => a.sort.localeCompare(b.sort));
+      const dated = (c.items || []).filter((x) => x.sort).sort((a, b) => a.sort.localeCompare(b.sort) || placeIdxTie(a, b));
       const first = dated[0] || null;
       const firstSort = first ? first.sort : "";
+      const firstIdx = first ? (first.idx != null ? first.idx : 999999) : 999999;
       stops.push({
         city: c.city,
         lat: Number(c.coord[0]),
         lng: Number(c.coord[1]),
         count: (c.items || []).length,
         firstSort: firstSort,
+        firstIdx: firstIdx,
         firstYM: firstSort ? firstSort.slice(0, 4) + (firstSort.slice(5, 7) !== "00" ? "." + firstSort.slice(5, 7) : "") : "",
         firstDate: first ? concertDateText(first.date) : ""
       });
     });
-    stops.sort((a, b) => (a.firstSort || "9999-99-99").localeCompare(b.firstSort || "9999-99-99") || a.city.localeCompare(b.city));
+    stops.sort((a, b) => (a.firstSort || "9999-99-99").localeCompare(b.firstSort || "9999-99-99") || a.firstIdx - b.firstIdx || a.city.localeCompare(b.city));
     return stops;
   }
 
