@@ -1935,7 +1935,10 @@
     const bg = String(SITE.bgImage || "").trim();
     if (bg && (/^https?:\/\//i.test(bg) || /^assets\//.test(bg) || /^\.?\//.test(bg))) {
       document.documentElement.classList.add("has-bg");
-      document.documentElement.style.setProperty("--wf-bg", 'url("' + bg + '")');
+      /* CSS 变量里的相对地址会被按样式表目录解析，这里先转成绝对地址 */
+      let abs = bg;
+      try { abs = new URL(bg, location.href).href; } catch (e) {}
+      document.documentElement.style.setProperty("--wf-bg", 'url("' + abs + '")');
     } else {
       document.documentElement.classList.remove("has-bg");
     }
