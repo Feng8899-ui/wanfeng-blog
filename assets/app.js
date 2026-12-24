@@ -328,6 +328,75 @@
     return (names.length ? names.join(" & ") + " · " : "") + playlist.length + " 首";
   }
 
+  // 首页的「看过的演唱会」卡片：有 Key 时在卡片里直接显示足迹地图（懒加载），没 Key 时给配置提示
+  function homeConcertHTML() {
+    const list = getConcerts();
+    if (!list.length) {
+      return `<section class="card tone-coral home-concert home-concert-empty" id="homeConcert">
+        <div class="home-concert-head">
+          <div class="home-concert-title"><b>看过的演唱会</b><span>还没有记录</span></div>
+          <a class="home-concert-more" href="#/concerts">去添加 →</a>
+        </div>
+        <p class="home-concert-tip">在 <a href="#/admin">写作后台 → 设置 → 演唱会地图</a> 里填上看过的场次，城市就会在这里点亮成一张足迹地图。</p>
+      </section>`;
+    }
+    const cities = groupConcertsByCity(list);
+    const unmapped = list.filter((c) => !c.coord || !c.city);
+    const dated = list.filter((c) => c.sort);
+    const latest = dated.length ? dated[0] : null;
+    const key = getMapKey();
+    let statusHTML;
+    if (!key) {
+      statusHTML = `<div>地图还没有配置腾讯地图 Key：在 <a href="#/admin">写作后台 → 设置 → 演唱会地图</a> 里填上，这里就会显示足迹地图；也可以先 <a href="#/concerts">看全部 ${list.length} 场 →</a></div>`;
+    } else if (!cities.length) {
+      statusHTML = `<div>还没有可以在地图上定位的城市：在 <a href="#/admin">写作后台</a> 里把城市改成内置城市名，或补上经纬度。</div>`;
+    } else {
+      statusHTML = `<div>正在加载地图…</div>`;
+    }
+    const latestText = latest
+      ? `<b>${esc(concertDateText(latest.date))}</b> · ${esc([latest.city, latest.title || latest.venue].filter(Boolean).join(" "))}`
+      : "还没有标注日期的场次";
+    return `<section class="card tone-coral home-concert" id="homeConcert">
+      <div class="home-concert-head">
+        <div class="home-concert-title"><b>看过的演唱会</b><span>${cities.length} 个城市 · ${list.length} 场现场${unmapped.length ? ` · ${unmapped.length} 场待定位` : ""}</span></div>
+        <a class="home-concert-more" href="#/concerts">足迹地图 →</a>
+      </div>
+      <div id="homeConcertMap" class="concert-map home-concert-map" hidden></div>
+      <div id="homeConcertMapStatus" class="concert-map-status home-concert-status">${statusHTML}</div>
+      <div class="home-concert-foot">
+        <span>最近一场 ${latestText}</span>
+        <a class="home-concert-link" href="#/concerts">全部 ${list.length} 场 →</a>
+      </div>
+    </section>`;
+  }
+
+  function initHomeConcertMap() {
+    const key = getMapKey();
+    if (!key) return;
+    const cities = groupConcertsByCity(getConcerts());
+    const card = document.getElementById("homeConcert");
+    const mapEl = document.getElementById("homeConcertMap");
+    if (!card || !mapEl || !cities.length) return;
+    const start = () => {
+      if (!document.body.contains(mapEl)) return;
+      initConcertMap(key, cities, {
+        mapId: "homeConcertMap",
+        statusId: "homeConcertMapStatus",
+        root: card,
+        isHome: true,
+        failNote: "点「足迹地图」可以看完整列表和时间线。"
+      });
+    };
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) { io.disconnect(); start(); }
+      }, { rootMargin: "180px" });
+      io.observe(card);
+    } else {
+      start();
+    }
+  }
+
   function home() {
     const visible = POSTS.slice(0, 11);
     const playlist = getPlaylist();
@@ -376,6 +445,7 @@
           <div class="list-head"><h2>最近更新</h2><small>${POSTS.length} 篇文章</small></div>
           ${visible.map(postRow).join("")}
         </section>
+        ${homeConcertHTML()}
       </section>
       <aside class="col col-right">
         ${calendarHTML()}
@@ -400,6 +470,7 @@
       openSearch({ label: b.dataset.skill, terms: String(b.dataset.terms || "").split(/\s+/).filter(Boolean) });
     }));
     bindPlayer();
+    initHomeConcertMap();
   }
 
   function bindPlayer() {
@@ -511,7 +582,12 @@
     "银川": [38.4872, 106.2309], "乌鲁木齐": [43.8256, 87.6168], "拉萨": [29.6520, 91.1721],
     "洛阳": [34.6197, 112.4540], "佛山": [23.0215, 113.1214], "东莞": [23.0207, 113.7518],
     "珠海": [22.2707, 113.5767], "中山": [22.5170, 113.3928], "惠州": [23.1115, 114.4152],
-    "汕头": [23.3541, 116.6819], "中国香港": [22.3193, 114.1694], "中国澳门": [22.1987, 113.5439],
+    "汕头": [23.3541, 116.6819], "衡阳": [26.8938, 112.5719], "株洲": [27.8274, 113.1339],
+    "湘潭": [27.8297, 112.9441], "岳阳": [29.3571, 113.1289], "常德": [29.0316, 111.6984],
+    "郴州": [25.7705, 113.0147], "益阳": [28.5539, 112.3551], "娄底": [27.7001, 111.9945],
+    "邵阳": [27.2389, 111.4677], "永州": [26.4204, 111.6133], "怀化": [27.5698, 110.0016],
+    "张家界": [29.1170, 110.4792],
+    "中国香港": [22.3193, 114.1694], "中国澳门": [22.1987, 113.5439],
     "中国台北": [25.0330, 121.5654]
   };
 
@@ -547,8 +623,16 @@
   function concertDateText(d) {
     const s = String(d || "").trim();
     if (!s) return "";
-    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    return m ? `${m[1]}.${m[2]}.${m[3]}` : s;
+    return s
+      .replace(/(\d{4})-(\d{2})-(\d{2})/g, "$1.$2.$3")
+      .replace(/(\d{4})-(\d{2})(?![\d.])/g, "$1.$2");
+  }
+
+  // 排序 / 分组用的起始日期：2025-06-21/22 → 2025-06-21；2025-12 → 2025-12-00；没有日期 → ""
+  function concertSortKey(d) {
+    const m = String(d || "").trim().match(/^(\d{4})(?:[-./](\d{1,2}))?(?:[-./](\d{1,2}))?/);
+    if (!m) return "";
+    return m[1] + "-" + String(m[2] || "00").padStart(2, "0") + "-" + String(m[3] || "00").padStart(2, "0");
   }
 
   function getConcerts() {
@@ -562,9 +646,11 @@
         isFinite(Number(c.lat)) && isFinite(Number(c.lng)) &&
         Math.abs(Number(c.lat)) <= 90 && Math.abs(Number(c.lng)) <= 180;
       const coord = hasLatLng ? [Number(c.lat), Number(c.lng)] : cityCoord(city);
+      const date = String(c.date || "").trim();
       list.push({
         id: String(c.id || ("concert-" + i)),
-        date: String(c.date || "").trim(),
+        date: date,
+        sort: concertSortKey(date),
         city: city,
         venue: String(c.venue || "").trim(),
         title: String(c.title || "").trim(),
@@ -572,7 +658,12 @@
         coord: coord
       });
     });
-    list.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(a.city).localeCompare(String(b.city)));
+    list.sort((a, b) => {
+      if (a.sort && b.sort) return b.sort.localeCompare(a.sort) || String(a.city).localeCompare(String(b.city));
+      if (a.sort) return -1;
+      if (b.sort) return 1;
+      return String(a.city).localeCompare(String(b.city));
+    });
     return list;
   }
 
@@ -584,7 +675,7 @@
       if (!map[c.city]) { map[c.city] = { city: c.city, coord: c.coord, items: [] }; names.push(c.city); }
       map[c.city].items.push(c);
     });
-    names.sort((a, b) => String(map[b].items[0].date || "").localeCompare(String(map[a].items[0].date || "")));
+    names.sort((a, b) => String((map[b].items[0] || {}).sort || "").localeCompare(String((map[a].items[0] || {}).sort || "")) || a.localeCompare(b));
     return names.map((n) => map[n]);
   }
 
@@ -676,13 +767,15 @@
       ctx.map.setCenter(pos);
       ctx.map.setZoom(10);
     } catch (e) {}
-    app.querySelectorAll(".concert-city-chip").forEach((b) => b.classList.toggle("active", b.dataset.city === item.city));
+    (ctx.root || app).querySelectorAll(".concert-city-chip").forEach((b) => b.classList.toggle("active", b.dataset.city === item.city));
     return true;
   }
 
-  function initConcertMap(key, cities) {
-    const mapEl = document.getElementById("concertMap");
-    const statusEl = document.getElementById("concertMapStatus");
+  function initConcertMap(key, cities, opts) {
+    opts = opts || {};
+    const mapEl = document.getElementById(opts.mapId || "concertMap");
+    const statusEl = document.getElementById(opts.statusId || "concertMapStatus");
+    const failNote = opts.failNote || "下面的城市列表与场次时间线照常可用。";
     return loadTMap(key).then((TMap) => {
       if (!mapEl || !document.body.contains(mapEl)) return false;
       mapEl.hidden = false;
@@ -711,7 +804,7 @@
         offset: { x: 0, y: -36 }
       });
       infoWindow.close();
-      concertMapCtx = { map: map, markers: markers, infoWindow: infoWindow, cities: cities };
+      concertMapCtx = { map: map, markers: markers, infoWindow: infoWindow, cities: cities, root: opts.root || app };
       if (markers && markers.on) {
         markers.on("click", (evt) => {
           const city = evt && evt.geometry && evt.geometry.properties && evt.geometry.properties.city;
@@ -725,7 +818,7 @@
           map.fitBounds(bounds);
         } catch (e) {}
       }
-      if (pendingConcertCity) {
+      if (pendingConcertCity && !opts.isHome) {
         const want = pendingConcertCity;
         pendingConcertCity = "";
         focusConcertCity(want);
@@ -734,7 +827,7 @@
     }).catch((err) => {
       if (statusEl && document.body.contains(statusEl)) {
         statusEl.hidden = false;
-        statusEl.innerHTML = `<div>地图加载失败（${esc(String((err && err.message) || err))}）。请检查腾讯地图 Key 是否有效、是否配置了域名白名单，或稍后重试；下面的城市列表与场次时间线照常可用。</div>`;
+        statusEl.innerHTML = `<div>地图加载失败（${esc(String((err && err.message) || err))}）。请检查腾讯地图 Key 是否有效、是否配置了域名白名单，或稍后重试；${esc(failNote)}</div>`;
       }
       if (mapEl) mapEl.hidden = true;
       return false;
@@ -760,15 +853,14 @@
     const cityNames = Object.keys(countByCity);
     let topCity = "", topCount = 0;
     cityNames.forEach((n) => { if (countByCity[n] > topCount) { topCount = countByCity[n]; topCity = n; } });
-    const dated = list.filter((c) => c.date);
+    const dated = list.filter((c) => c.sort);
     const latest = dated.length ? dated[0].date : "";
     const first = dated.length ? dated[dated.length - 1].date : "";
 
     const years = [];
     const byYear = {};
     list.forEach((c) => {
-      const m = String(c.date || "").match(/^(\d{4})/);
-      const y = m ? m[1] : "未标日期";
+      const y = c.sort ? c.sort.slice(0, 4) : "未标日期";
       if (!byYear[y]) { byYear[y] = []; years.push(y); }
       byYear[y].push(c);
     });
