@@ -404,6 +404,19 @@ html[data-theme="paper"] .lock-msg { color: #a03c32; }
 .lock-foot { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid color-mix(in srgb, var(--nav-ink) 10%, transparent); width: 100%; font: 400 10.5px/1.6 var(--sans); color: var(--nav-muted); }
 .footer-link[hidden] { display: none; }
 
+/* ---------- 图片背景（SITE.bgImage）：铺满 + 深色遮罩，卡片浮在上面 ---------- */
+html.has-bg { background: #101216; }
+html.has-bg body { background: transparent; }
+html.has-bg::before { content: ""; position: fixed; inset: 0; z-index: -1; background: var(--wf-bg) center / cover no-repeat; }
+html.has-bg::after { content: ""; position: fixed; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(11, 13, 17, .48) 0%, rgba(11, 13, 17, .6) 52%, rgba(11, 13, 17, .78) 100%); }
+html.has-bg .site-header { background: color-mix(in srgb, #101216 72%, transparent); }
+
+.admin-bg-row { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.admin-bg-thumb { width: 132px; height: 76px; border-radius: 9px; overflow: hidden; display: grid; place-items: center; background: var(--ink-08); color: var(--ink-60); font: 500 10px/1.5 var(--sans); flex: none; }
+.admin-bg-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.admin-bg-row .admin-avatar-actions { display: grid; gap: 8px; min-width: 0; }
+.admin-bg-row .admin-actions { margin-top: 0; }
+
 /* ---------- 写作后台 #/admin ---------- */
 .footer-link { margin-left: auto; color: var(--nav-muted); border-bottom: 1px dashed transparent; transition: color .2s, border-color .2s; }
 .footer-link:hover { color: var(--nav-ink); border-bottom-color: var(--ink-26); }
