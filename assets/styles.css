@@ -322,7 +322,12 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 .field input:focus, .field textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(138,111,78,.12); }
 .field textarea.mono { font: 400 13px/1.8 ui-monospace, "SFMono-Regular", Menlo, Consolas, "Microsoft YaHei", monospace; }
 .editor-tools { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 2px; }
+.editor-tools[hidden] { display: none; }
 .editor-tools .admin-hint { flex: 1; min-width: 180px; }
+.editor-fmt-bar { margin: 0 0 8px; padding: 8px 11px; border-radius: 9px; background: rgba(138, 111, 78, .08); gap: 8px; align-items: flex-start; }
+.editor-fmt-bar .admin-hint { line-height: 1.6; }
+.editor-fmt-bar .btn[hidden] { display: none; }
+.editor-fmt-bar .btn { flex: none; }
 .admin-hint.is-ok { color: #2c6440; }
 .admin-hint.is-err { color: #9d3a30; }
 .field textarea.drop-target { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(138,111,78,.18); background: #f3ece1; }
