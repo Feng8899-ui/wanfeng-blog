@@ -63,15 +63,6 @@
     return null;
   }
 
-  // 省略年份的月日：1.24 / 1月24日 / 4.2 / 10/7，配合区间起点年份补全
-  function parseMonthDay(raw, year) {
-    const m = String(raw || "").trim().match(/^(\d{1,2})\s*[-./月]\s*(\d{1,2})\s*日?$/);
-    if (!m) return null;
-    const mm = Number(m[1]), dd = Number(m[2]);
-    if (mm < 1 || mm > 12 || dd < 1 || dd > 31) return null;
-    return { y: year, m: mm, d: dd };
-  }
-
   function concertDayText(p) {
     if (!p) return "";
     const pad = (n) => String(n).padStart(2, "0");
@@ -95,8 +86,6 @@
       const a = parseConcertDay(dashRange[1]);
       if (a) {
         if (/^\d{1,2}\s*日?$/.test(dashRange[2])) return concertDayText(a) + "~" + String(parseInt(dashRange[2], 10)).padStart(2, "0");
-        const bShort = parseMonthDay(dashRange[2], a.y);
-        if (bShort) return concertDayText(a) + "~" + concertDayText(bShort);
         const b = parseConcertDay(dashRange[2]);
         if (b) return concertDayText(a) + "~" + concertDayText(b);
       }
@@ -129,8 +118,6 @@
       const a = parseConcertDay(range[0]);
       if (a) {
         if (/^\d{1,2}\s*日?$/.test(range[1])) return concertDayText(a) + "~" + String(parseInt(range[1], 10)).padStart(2, "0");
-        const bShort = parseMonthDay(range[1], a.y);
-        if (bShort) return concertDayText(a) + "~" + concertDayText(bShort);
         const b = parseConcertDay(range[1]);
         if (b) return concertDayText(a) + "~" + concertDayText(b);
       }
@@ -194,49 +181,6 @@
     }).filter(Boolean).join("\n");
   }
 
-  /* 旅游文本 <-> 数组：每行「日期 | 城市 | 景点 / 行程 | 备注（| 纬度,经度）」，日期可省略 */
-  function parseTravelText(text) {
-    const out = [];
-    String(text || "").replace(/\r\n?/g, "\n").split("\n")
-      .map((line) => line.trim()).filter(Boolean)
-      .forEach((line) => {
-        const parts = line.split(/\s*[|｜]\s*/).map((s) => s.trim());
-        if (!parts.length) return;
-        const firstIsDate = isConcertDate(parts[0]);
-        if (parts.length === 1 && firstIsDate) return;
-        let date = "";
-        let rest = parts;
-        if (firstIsDate) { date = normConcertDate(parts[0]); rest = parts.slice(1); }
-        const city = rest[0] || "";
-        const spot = rest[1] || "";
-        let note = rest[2] || "";
-        if (!city && !spot && !note) return;
-        const item = { date: date, city: city, spot: spot, note: note };
-        const extra = rest.slice(3).filter(Boolean);
-        if (extra.length) {
-          const m = extra.length === 1 ? extra[0].match(/^(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)$/) : null;
-          if (m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180) {
-            item.lat = Number(m[1]);
-            item.lng = Number(m[2]);
-          } else {
-            item.note = [note].concat(extra).filter(Boolean).join(" | ");
-          }
-        }
-        out.push(item);
-      });
-    return out;
-  }
-
-  function travelsToText(list) {
-    return (list || []).map((c) => {
-      const cells = [c.date || "", c.city || "", c.spot || "", c.note || ""];
-      if (!cells[0]) cells.shift();
-      if (hasCoord(c)) cells.push(Number(c.lat) + "," + Number(c.lng));
-      while (cells.length && !cells[cells.length - 1]) cells.pop();
-      return cells.join(" | ");
-    }).filter(Boolean).join("\n");
-  }
-
   function parseData(src) {
     const factory = new Function(
       src + "\nreturn {" +
@@ -247,8 +191,7 @@
       " posts: typeof POSTS !== 'undefined' ? POSTS : []," +
       " notes: typeof NOTES !== 'undefined' ? NOTES : []," +
       " tags: typeof TAGS !== 'undefined' ? TAGS : []," +
-      " concerts: typeof CONCERTS !== 'undefined' ? CONCERTS : []" +
-      ", travels: typeof TRAVELS !== 'undefined' ? TRAVELS : [] };"
+      " concerts: typeof CONCERTS !== 'undefined' ? CONCERTS : [] };"
     );
     const d = factory();
     return {
@@ -278,16 +221,6 @@
           city: String((c && c.city) || ""),
           venue: String((c && c.venue) || ""),
           title: String((c && c.title) || ""),
-          note: String((c && c.note) || "")
-        };
-        if (hasCoord(c)) { item.lat = Number(c.lat); item.lng = Number(c.lng); }
-        return item;
-      }),
-      travels: (d.travels || []).map((c) => {
-        const item = {
-          date: String((c && c.date) || ""),
-          city: String((c && c.city) || ""),
-          spot: String((c && c.spot) || ""),
           note: String((c && c.note) || "")
         };
         if (hasCoord(c)) { item.lat = Number(c.lat); item.lng = Number(c.lng); }
@@ -353,16 +286,6 @@
         (hasCoord(c) ? ", lat: " + Number(c.lat) + ", lng: " + Number(c.lng) : "") + " },");
     });
     if (concertList.length) out.push("];");
-    out.push("");
-    const travelList = d.travels || [];
-    out.push("const TRAVELS = [");
-    if (!travelList.length) out[out.length - 1] = "const TRAVELS = [];";
-    travelList.forEach((c) => {
-      out.push("  { date: " + q(c.date || "") + ", city: " + q(c.city || "") + ", spot: " + q(c.spot || "") +
-        ", note: " + q(c.note || "") +
-        (hasCoord(c) ? ", lat: " + Number(c.lat) + ", lng: " + Number(c.lng) : "") + " },");
-    });
-    if (travelList.length) out.push("];");
     out.push("");
     return out.join("\n");
   }
@@ -723,7 +646,7 @@
   const Core = {
     parseData, serialize, textToHtml, htmlToText, b64encode, b64decode,
     genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview, autoFormat,
-    concertsToText, parseConcertText, travelsToText, parseTravelText
+    concertsToText, parseConcertText
   };
   if (typeof G.AdminCore === "undefined") G.AdminCore = Core;
 
@@ -739,9 +662,9 @@
 
   function freshState() {
     return {
-      token: getToken(), user: null, data: null, sha: "", raw: "",
+      token: getToken(), user: null, data: null, sha: "", raw: "", locked: false,
       ready: false, busy: false, tab: "posts", editing: null,
-      msg: null, gateMsg: null, confirmPost: null, confirmNote: null,
+      msg: null, gateMsg: null, confirmPost: null, confirmNote: null, confirmLock: false,
       avatarPreview: null, fmtUndo: null
     };
   }
@@ -788,24 +711,67 @@
     return err.message || "操作失败";
   }
 
+  /* 远程 data.js 可能是明文，也可能是带访问口令的加密文件（window.__WF_LOCK = {...}） */
   async function loadRemote() {
     const res = await gh("GET", "/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + CFG.path + "?ref=" + CFG.branch);
-    const text = b64decode(res.content || "");
+    const raw = b64decode(res.content || "");
+    const L = G.WFLock;
+    let plain = raw;
+    if (/window\.__WF_LOCK\s*=/.test(raw)) {
+      if (!L || !L.decryptStored) {
+        throw new Error("线上内容已加密，但当前页面没有加载解密模块，请刷新页面后重试。");
+      }
+      try {
+        plain = await L.decryptStored(raw);
+      } catch (e) {
+        throw new Error("当前浏览器还没有本站的访问口令密钥：请刷新页面、输入访问口令解锁后，再打开写作后台。");
+      }
+      state.locked = true;
+    } else {
+      state.locked = false;
+    }
     state.sha = res.sha;
-    state.raw = text;
-    state.data = parseData(text);
+    state.raw = raw;
+    state.data = parseData(plain);
   }
 
-  async function publish(message) {
-    const text = serialize(state.data);
+  /* opts.mode: "plain"（取消口令，公开明文）| "newpass"（用新口令重新加密）| 省略（按当前状态：已加密则用记住的密钥重新加密） */
+  async function publish(message, opts) {
+    opts = opts || {};
+    const plain = serialize(state.data);
+    const L = G.WFLock;
+    let bodyText = plain;
+    let nextStore = null;
+    if (opts.mode === "plain") {
+      bodyText = plain;
+    } else if (opts.mode === "newpass") {
+      if (!L || !L.encryptWithPass) throw new Error("当前页面没有加载加密模块，请刷新页面后重试。");
+      const enc = await L.encryptWithPass(plain, opts.pass);
+      bodyText = enc.text;
+      nextStore = enc.store;
+    } else if (state.locked) {
+      if (!L || !L.encryptWithStored) throw new Error("当前页面没有加载加密模块，请刷新页面后重试。");
+      try {
+        bodyText = await L.encryptWithStored(plain);
+      } catch (e) {
+        throw new Error("当前浏览器没有记住访问口令，无法加密保存：请刷新页面、输入访问口令解锁后再试。");
+      }
+    }
     const res = await gh("PUT", "/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + CFG.path, {
       message: message,
-      content: b64encode(text),
+      content: b64encode(bodyText),
       sha: state.sha,
       branch: CFG.branch
     });
     if (res && res.content && res.content.sha) state.sha = res.content.sha;
-    state.raw = text;
+    state.raw = bodyText;
+    if (opts.mode === "plain") {
+      state.locked = false;
+      if (L && L.clearStore) L.clearStore();
+    } else if (opts.mode === "newpass") {
+      state.locked = true;
+      if (L && L.saveStore && nextStore) L.saveStore(nextStore);
+    }
   }
 
   /* ---------------- 渲染 ---------------- */
@@ -1058,16 +1024,19 @@
         <label for="setConcerts">看过的演唱会 <span class="field-tip">格式：日期 | 城市 | 场馆 | 演出 | 备注（备注可省略；最后可再加一格「纬度,经度」精确到场馆）</span></label>
         <textarea id="setConcerts" rows="6" spellcheck="false" placeholder="2024-05-18 | 上海 | 梅赛德斯-奔驰文化中心 | 周杰伦 嘉年华世界巡回演唱会 | 内场第三排">${esc(concertsToText(state.data.concerts))}</textarea>
       </div>
-      <div class="admin-panel-head admin-settings-head"><b>旅游地图</b><span class="admin-hint">一行一处，用 | 分隔；日期可省略，也可只写到月份（2025-05），城市会自动点亮并按第一次去的先后连成旅行轨迹</span></div>
       <div class="field">
-        <label for="setTravels">去过的地方 <span class="field-tip">格式：日期 | 城市 | 景点 / 行程 | 备注（景点、备注可省略；最后可再加一格「纬度,经度」精确定位）</span></label>
-        <textarea id="setTravels" rows="6" spellcheck="false" placeholder="2025-05-01 | 大理 | 洱海 · 大理古城 | 环洱海骑行&#10;2024-10 | 成都 | 宽窄巷子 · 大熊猫基地&#10;2023-08 | 东京 | 浅草寺 · 涩谷">${esc(travelsToText(state.data.travels))}</textarea>
-      </div>
-      <div class="field">
-        <label for="setMapKey">腾讯地图 Key <span class="field-tip">「演唱会」和「旅行」两张地图共用这个 Key；留空则只显示城市列表和时间线</span></label>
+        <label for="setMapKey">腾讯地图 Key <span class="field-tip">只在「演唱会」页用的地图需要；留空则只显示城市列表和时间线</span></label>
         <input id="setMapKey" type="text" value="${esc((state.data.site && state.data.site.tmapKey) || "")}" placeholder="请到腾讯位置服务平台官网申请自己的 key 后替换此处占位符" spellcheck="false" autocomplete="off" />
       </div>
-      <p class="admin-hint admin-hint-block">地图使用腾讯地图 GL JS（JavaScript API GL）。申请 Key：打开 <a href="https://lbs.qq.com/" target="_blank" rel="noopener">lbs.qq.com</a> 登录 →「控制台」→「应用管理」→「我的应用」→「创建应用」→「添加 Key」，勾选「Web 端 (JavaScript API GL)」、不勾任何产品；把生成的 Key 填进上面这一栏，并建议在 Key 设置里把域名白名单设为 <code>feng8899-ui.github.io</code>（Key 会写进公开的 data.js，白名单能防止被别人盗用）。城市按内置的常见城市坐标自动打点（旅行还内置了大理、丽江、敦煌、东京、巴黎等 100 多个热门目的地）；没收录的写成附近城市名，或在末尾补一格经纬度。</p>
+      <p class="admin-hint admin-hint-block">地图使用腾讯地图 GL JS（JavaScript API GL）。申请 Key：打开 <a href="https://lbs.qq.com/" target="_blank" rel="noopener">lbs.qq.com</a> 登录 →「控制台」→「应用管理」→「我的应用」→「创建应用」→「添加 Key」，勾选「Web 端 (JavaScript API GL)」、不勾任何产品；把生成的 Key 填进上面这一栏，并建议在 Key 设置里把域名白名单设为 <code>feng8899-ui.github.io</code>（Key 会写进公开的 data.js，白名单能防止被别人盗用）。城市按内置的常见城市坐标自动打点；没收录的写成附近城市名，或在末尾补一格经纬度。</p>
+
+      <div class="admin-panel-head admin-settings-head"><b>访问权限</b><span class="admin-hint">${state.locked ? "当前：已加密 —— 访客需要输入访问口令才能看到内容" : "当前：公开 —— 任何拿到链接的人都能查看内容"}</span></div>
+      <p class="admin-hint admin-hint-block">设置后，文章、随笔、演唱会记录等所有内容会在提交前用你的口令加密，再写入 <code>assets/data.js</code>：别人即使打开链接或翻看仓库文件，没有口令也读不到内容。访客始终无法修改内容——改写需要你的 GitHub 令牌。<b>口令忘记无法找回</b>，请记牢；本机浏览器会记住解锁状态，换设备或清除浏览器数据后需重新输入一次。</p>
+      <div class="row-2">
+        <div class="field"><label for="setLockPass">${state.locked ? "修改访问口令" : "设置访问口令"} <span class="field-tip">${state.locked ? "留空表示保持当前口令不变" : "至少 6 位；留空保存则保持公开"}</span></label><input id="setLockPass" type="password" placeholder="${state.locked ? "输入新口令" : "输入访问口令（至少 6 位）"}" autocomplete="new-password" spellcheck="false" /></div>
+        <div class="field"><label for="setLockPass2">再输入一次</label><input id="setLockPass2" type="password" placeholder="重复访问口令" autocomplete="new-password" spellcheck="false" /></div>
+      </div>
+      ${state.locked ? `<div class="admin-actions"><button class="btn btn-danger btn-sm${state.confirmLock ? " confirming" : ""}" data-act="clear-lock" ${state.busy ? "disabled" : ""}>${state.confirmLock ? "确认取消口令并公开？" : "取消访问口令（公开发布）"}</button></div>` : ""}
 
       <div class="admin-actions">
         <button class="btn btn-primary" data-act="save-settings" ${state.busy ? "disabled" : ""}>${state.busy ? "提交中…" : "保存并发布"}</button>
@@ -1621,19 +1590,36 @@
       return;
     }
     const concerts = parseConcertText(g("setConcerts"));
-    const travels = parseTravelText(g("setTravels"));
     const mapKey = g("setMapKey").trim();
     if (mapKey && !/^[A-Za-z0-9_-]{12,}$/.test(mapKey)) {
       state.msg = { type: "err", text: "腾讯地图 Key 格式看起来不对：应是一串字母、数字和短横线（例如 XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX）。暂时留空也可以，演唱会页会显示配置提示。" };
       render();
       return;
     }
+    const lockPass = (document.getElementById("setLockPass") || {}).value || "";
+    const lockPass2 = (document.getElementById("setLockPass2") || {}).value || "";
+    if (lockPass.trim() || lockPass2.trim()) {
+      if (lockPass.trim().length < 6) {
+        state.msg = { type: "err", text: "访问口令至少要 6 位（前后空格会自动去掉）。" };
+        render();
+        return;
+      }
+      if (lockPass !== lockPass2) {
+        state.msg = { type: "err", text: "两次输入的访问口令不一致，请再检查一下。" };
+        render();
+        return;
+      }
+      if (!G.WFLock || !G.WFLock.encryptWithPass) {
+        state.msg = { type: "err", text: "当前页面没有加载加密模块，请刷新页面后再设置访问口令。" };
+        render();
+        return;
+      }
+    }
     const prevSite = Object.assign({}, state.data.site);
     const prevTags = state.data.tags.slice();
     const prevPlaylist = state.data.playlist.slice();
     const prevTrack = Object.assign({}, state.data.track);
     const prevConcerts = state.data.concerts.slice();
-    const prevTravels = (state.data.travels || []).slice();
     const first = playlist[0];
     state.data.site = Object.assign({}, state.data.site, {
       name: name,
@@ -1650,7 +1636,6 @@
     state.data.tags = tags;
     state.data.playlist = playlist;
     state.data.concerts = concerts;
-    state.data.travels = travels;
     state.data.track = Object.assign({}, state.data.track, {
       title: first.title,
       artist: first.artist,
@@ -1663,17 +1648,34 @@
     state.msg = null;
     render();
     try {
-      await publish("更新站点设置");
+      await publish("更新站点设置", lockPass.trim() ? { mode: "newpass", pass: lockPass.trim() } : undefined);
       state.busy = false;
       state.avatarPreview = null;
-      state.msg = { type: "ok", text: "设置已提交到 GitHub，约 1 分钟后线上生效。" };
+      state.msg = { type: "ok", text: lockPass.trim()
+        ? "设置已提交：访问口令已更新（内容已用新口令加密），约 1 分钟后线上生效。新口令请记牢，本机浏览器已记住。"
+        : "设置已提交到 GitHub，约 1 分钟后线上生效。" };
     } catch (err) {
       state.data.site = prevSite;
       state.data.tags = prevTags;
       state.data.playlist = prevPlaylist;
       state.data.track = prevTrack;
       state.data.concerts = prevConcerts;
-      state.data.travels = prevTravels;
+      state.busy = false;
+      state.msg = { type: "err", text: friendlyError(err) };
+    }
+    render();
+  }
+
+  async function doClearLock() {
+    state.busy = true;
+    state.msg = null;
+    state.confirmLock = false;
+    render();
+    try {
+      await publish("取消访问口令（公开发布内容）", { mode: "plain" });
+      state.busy = false;
+      state.msg = { type: "ok", text: "已取消访问口令：现在任何拿到链接的人都能直接查看内容，约 1 分钟后线上生效。" };
+    } catch (err) {
       state.busy = false;
       state.msg = { type: "err", text: friendlyError(err) };
     }
@@ -1697,6 +1699,7 @@
       state.editing = null;
       state.fmtUndo = null;
       state.avatarPreview = null;
+      state.confirmLock = false;
       state.msg = null;
       state.confirmPost = null;
       state.confirmNote = null;
@@ -1721,8 +1724,19 @@
     if (act === "save-avatar") { if (!state.busy) doSaveAvatar(); return; }
     if (act === "clear-avatar") { if (!state.busy) doClearAvatar(); return; }
     if (act === "save-settings") { if (!state.busy) doSaveSettings(); return; }
+    if (act === "clear-lock") {
+      if (!state.confirmLock) {
+        state.confirmLock = true;
+        state.msg = null;
+        render();
+      } else if (!state.busy) {
+        doClearLock();
+      }
+      return;
+    }
     if (act === "reset-settings") {
       state.avatarPreview = null;
+      state.confirmLock = false;
       state.msg = null;
       render();
       return;
