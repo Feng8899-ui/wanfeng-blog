@@ -815,7 +815,7 @@
         try {
           const bounds = new TMap.LatLngBounds();
           cities.forEach((c) => bounds.extend(new TMap.LatLng(c.coord[0], c.coord[1])));
-          map.fitBounds(bounds, { padding: opts.isHome ? 36 : 56 });
+          map.fitBounds(bounds, { padding: opts.isHome ? 18 : 56 });
         } catch (e) {}
       }
       if (pendingConcertCity && !opts.isHome) {
