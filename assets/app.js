@@ -488,6 +488,359 @@
     });
   }
 
+  /* ---------------- 看过的演唱会地图 #/concerts ---------------- */
+
+  // 城市中心坐标（GCJ-02，近似值，用于把城市点亮在地图上；场馆级定位可在数据里写 lat / lng）
+  const CONCERT_CITIES = {
+    "北京": [39.9042, 116.4074], "上海": [31.2304, 121.4737], "天津": [39.0842, 117.2010],
+    "重庆": [29.5630, 106.5516], "广州": [23.1291, 113.2644], "深圳": [22.5431, 114.0579],
+    "杭州": [30.2741, 120.1551], "南京": [32.0603, 118.7969], "苏州": [31.2989, 120.5853],
+    "无锡": [31.4912, 120.3119], "常州": [31.8107, 119.9741], "南通": [31.9802, 120.8943],
+    "徐州": [34.2044, 117.2858], "宁波": [29.8683, 121.5440], "温州": [27.9938, 120.6994],
+    "嘉兴": [30.7461, 120.7555], "绍兴": [30.0303, 120.5802], "金华": [29.0791, 119.6474],
+    "成都": [30.5728, 104.0668], "武汉": [30.5928, 114.3055], "西安": [34.3416, 108.9398],
+    "长沙": [28.2282, 112.9388], "郑州": [34.7466, 113.6254], "济南": [36.6512, 117.1201],
+    "青岛": [36.0671, 120.3826], "烟台": [37.4638, 121.4479], "沈阳": [41.8057, 123.4315],
+    "大连": [38.9140, 121.6147], "哈尔滨": [45.8038, 126.5350], "长春": [43.8171, 125.3235],
+    "石家庄": [38.0428, 114.5149], "保定": [38.8671, 115.4845], "唐山": [39.6304, 118.1802],
+    "太原": [37.8706, 112.5489], "呼和浩特": [40.8424, 111.7490], "合肥": [31.8206, 117.2272],
+    "福州": [26.0745, 119.2965], "厦门": [24.4798, 118.0894], "泉州": [24.8741, 118.6759],
+    "南昌": [28.6820, 115.8579], "南宁": [22.8170, 108.3665], "桂林": [25.2742, 110.2991],
+    "海口": [20.0440, 110.1999], "三亚": [18.2528, 109.5119], "贵阳": [26.6470, 106.6302],
+    "昆明": [25.0389, 102.7183], "兰州": [36.0611, 103.8343], "西宁": [36.6171, 101.7782],
+    "银川": [38.4872, 106.2309], "乌鲁木齐": [43.8256, 87.6168], "拉萨": [29.6520, 91.1721],
+    "洛阳": [34.6197, 112.4540], "佛山": [23.0215, 113.1214], "东莞": [23.0207, 113.7518],
+    "珠海": [22.2707, 113.5767], "中山": [22.5170, 113.3928], "惠州": [23.1115, 114.4152],
+    "汕头": [23.3541, 116.6819], "中国香港": [22.3193, 114.1694], "中国澳门": [22.1987, 113.5439],
+    "中国台北": [25.0330, 121.5654]
+  };
+
+  // 港澳台统一写成「中国香港 / 中国澳门 / 中国台北」
+  const CITY_ALIAS = {
+    "香港": "中国香港", "中国香港": "中国香港",
+    "澳门": "中国澳门", "中国澳门": "中国澳门",
+    "台北": "中国台北", "台湾": "中国台北", "中国台北": "中国台北"
+  };
+
+  const CONCERT_PIN_COLORS = ["#a84f66", "#4a66a8", "#357d5e", "#9c5a28", "#6b52a4", "#257c8b", "#8a6f24", "#5d7436"];
+
+  function normalizeCity(raw) {
+    const s = String(raw || "").trim().replace(/\s+/g, "");
+    if (!s) return "";
+    if (CITY_ALIAS[s]) return CITY_ALIAS[s];
+    const stripped = s.replace(/市$/, "");
+    if (CITY_ALIAS[stripped]) return CITY_ALIAS[stripped];
+    return stripped;
+  }
+
+  function cityCoord(city) {
+    const c = String(city || "").trim();
+    if (!c) return null;
+    if (CONCERT_CITIES[c]) return CONCERT_CITIES[c];
+    const keys = Object.keys(CONCERT_CITIES);
+    for (let i = 0; i < keys.length; i++) {
+      if (c.indexOf(keys[i]) >= 0) return CONCERT_CITIES[keys[i]];
+    }
+    return null;
+  }
+
+  function concertDateText(d) {
+    const s = String(d || "").trim();
+    if (!s) return "";
+    const m = s.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+    return m ? `${m[1]}.${m[2]}.${m[3]}` : s;
+  }
+
+  function getConcerts() {
+    const raw = (typeof CONCERTS !== "undefined" && Array.isArray(CONCERTS)) ? CONCERTS : [];
+    const list = [];
+    raw.forEach((c, i) => {
+      if (!c) return;
+      const city = normalizeCity(c.city);
+      if (!city && !c.title && !c.venue) return;
+      const hasLatLng = c.lat !== "" && c.lat != null && c.lng !== "" && c.lng != null &&
+        isFinite(Number(c.lat)) && isFinite(Number(c.lng)) &&
+        Math.abs(Number(c.lat)) <= 90 && Math.abs(Number(c.lng)) <= 180;
+      const coord = hasLatLng ? [Number(c.lat), Number(c.lng)] : cityCoord(city);
+      list.push({
+        id: String(c.id || ("concert-" + i)),
+        date: String(c.date || "").trim(),
+        city: city,
+        venue: String(c.venue || "").trim(),
+        title: String(c.title || "").trim(),
+        note: String(c.note || "").trim(),
+        coord: coord
+      });
+    });
+    list.sort((a, b) => String(b.date || "").localeCompare(String(a.date || "")) || String(a.city).localeCompare(String(b.city)));
+    return list;
+  }
+
+  function groupConcertsByCity(list) {
+    const map = {};
+    const names = [];
+    list.forEach((c) => {
+      if (!c.coord || !c.city) return;
+      if (!map[c.city]) { map[c.city] = { city: c.city, coord: c.coord, items: [] }; names.push(c.city); }
+      map[c.city].items.push(c);
+    });
+    names.sort((a, b) => String(map[b].items[0].date || "").localeCompare(String(map[a].items[0].date || "")));
+    return names.map((n) => map[n]);
+  }
+
+  function markerIcon(color) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="40" viewBox="0 0 32 40">` +
+      `<path d="M16 1.5C8.6 1.5 2.5 7.6 2.5 15c0 9.8 13.5 23.5 13.5 23.5S29.5 24.8 29.5 15C29.5 7.6 23.4 1.5 16 1.5z" fill="${color}" stroke="#fff" stroke-width="2"/>` +
+      `<circle cx="16" cy="15" r="5" fill="#fff"/></svg>`;
+    return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
+  }
+
+  // 腾讯地图 Key：不内嵌任何有效密钥，由站长在写作后台「设置 → 演唱会地图」里填自己的 Key
+  const TMAP_KEY_RE = /^[A-Za-z0-9_-]{12,}$/;
+  const TMAP_KEY_PLACEHOLDER = "请到腾讯位置服务平台官网申请自己的 key 后替换此处占位符";
+
+  function getMapKey() {
+    const k = String((typeof SITE !== "undefined" && SITE && SITE.tmapKey) || "").trim();
+    return TMAP_KEY_RE.test(k) ? k : "";
+  }
+
+  let tmapLoading = null, tmapLoadingKey = "";
+  function loadTMap(key) {
+    if (window.TMap && typeof window.TMap.Map === "function") return Promise.resolve(window.TMap);
+    if (tmapLoading && tmapLoadingKey === key) return tmapLoading;
+    tmapLoadingKey = key;
+    tmapLoading = new Promise((resolve, reject) => {
+      let script = document.getElementById("tmap-sdk");
+      const done = (ok) => {
+        if (window.TMap && typeof window.TMap.Map === "function") resolve(window.TMap);
+        else reject(new Error(ok ? "地图脚本没有就绪" : "地图脚本加载失败"));
+      };
+      if (!script) {
+        script = document.createElement("script");
+        script.id = "tmap-sdk";
+        script.async = true;
+        script.src = "https://map.qq.com/api/gljs?v=1.exp&key=" + encodeURIComponent(key);
+        document.head.appendChild(script);
+      }
+      let settled = false;
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        if (ok && script) script.setAttribute("data-loaded", "1");
+        else if (!ok && script && script.parentNode) { try { script.parentNode.removeChild(script); } catch (e) {} }
+        done(ok);
+      };
+      script.addEventListener("load", () => finish(true));
+      script.addEventListener("error", () => finish(false));
+      if (script.getAttribute("data-loaded") === "1") finish(true);
+      else setTimeout(() => finish(false), 9000);
+    }).catch((err) => { tmapLoading = null; throw err; });
+    return tmapLoading;
+  }
+
+  let concertMapCtx = null;
+  let pendingConcertCity = "";
+
+  function cleanupConcertMap() {
+    if (!concertMapCtx) return;
+    const ctx = concertMapCtx;
+    concertMapCtx = null;
+    try { ctx.infoWindow && ctx.infoWindow.destroy && ctx.infoWindow.destroy(); } catch (e) {}
+    try { ctx.markers && ctx.markers.destroy && ctx.markers.destroy(); } catch (e) {}
+    try { ctx.map && ctx.map.destroy && ctx.map.destroy(); } catch (e) {}
+  }
+
+  function cityPopupHTML(item) {
+    const rows = item.items.map((c) => `<li>
+        <span class="ci-date">${esc(concertDateText(c.date) || "日期未记")}</span>
+        <b>${esc(c.title || (c.venue ? c.venue + " 的现场" : "演唱会"))}</b>
+        ${c.venue ? `<em>${esc(c.venue)}</em>` : ""}
+        ${c.note ? `<p>${esc(c.note)}</p>` : ""}
+      </li>`).join("");
+    return `<div class="concert-popup">
+      <div class="concert-popup-head"><b>${esc(item.city)}</b><span>${item.items.length} 场</span></div>
+      <ul>${rows}</ul>
+    </div>`;
+  }
+
+  function focusConcertCity(city) {
+    const ctx = concertMapCtx;
+    if (!ctx || !city) return false;
+    const item = (ctx.cities || []).find((c) => c.city === city);
+    if (!item || !item.coord) return false;
+    try {
+      const pos = new window.TMap.LatLng(item.coord[0], item.coord[1]);
+      ctx.infoWindow.setPosition(pos);
+      ctx.infoWindow.setContent(cityPopupHTML(item));
+      ctx.infoWindow.open();
+      ctx.map.setCenter(pos);
+      ctx.map.setZoom(10);
+    } catch (e) {}
+    app.querySelectorAll(".concert-city-chip").forEach((b) => b.classList.toggle("active", b.dataset.city === item.city));
+    return true;
+  }
+
+  function initConcertMap(key, cities) {
+    const mapEl = document.getElementById("concertMap");
+    const statusEl = document.getElementById("concertMapStatus");
+    return loadTMap(key).then((TMap) => {
+      if (!mapEl || !document.body.contains(mapEl)) return false;
+      mapEl.hidden = false;
+      if (statusEl) statusEl.hidden = true;
+      const center = cities[0] ? cities[0].coord : [35.86, 104.2];
+      const map = new TMap.Map(mapEl, {
+        center: new TMap.LatLng(center[0], center[1]),
+        zoom: cities.length > 1 ? 5 : 9,
+        viewMode: "2D"
+      });
+      const styles = {};
+      CONCERT_PIN_COLORS.forEach((color, i) => {
+        styles["pin" + i] = new TMap.MarkerStyle({ width: 30, height: 38, anchor: { x: 15, y: 38 }, src: markerIcon(color) });
+      });
+      const geometries = cities.map((c, i) => ({
+        id: "city-" + i,
+        styleId: "pin" + (i % CONCERT_PIN_COLORS.length),
+        position: new TMap.LatLng(c.coord[0], c.coord[1]),
+        properties: { city: c.city, count: c.items.length }
+      }));
+      const markers = geometries.length ? new TMap.MultiMarker({ map: map, id: "concert-markers", styles: styles, geometries: geometries }) : null;
+      const infoWindow = new TMap.InfoWindow({
+        map: map,
+        position: new TMap.LatLng(center[0], center[1]),
+        content: "",
+        offset: { x: 0, y: -36 }
+      });
+      infoWindow.close();
+      concertMapCtx = { map: map, markers: markers, infoWindow: infoWindow, cities: cities };
+      if (markers && markers.on) {
+        markers.on("click", (evt) => {
+          const city = evt && evt.geometry && evt.geometry.properties && evt.geometry.properties.city;
+          if (city) focusConcertCity(city);
+        });
+      }
+      if (cities.length > 1 && TMap.LatLngBounds) {
+        try {
+          const bounds = new TMap.LatLngBounds();
+          cities.forEach((c) => bounds.extend(new TMap.LatLng(c.coord[0], c.coord[1])));
+          map.fitBounds(bounds);
+        } catch (e) {}
+      }
+      if (pendingConcertCity) {
+        const want = pendingConcertCity;
+        pendingConcertCity = "";
+        focusConcertCity(want);
+      }
+      return true;
+    }).catch((err) => {
+      if (statusEl && document.body.contains(statusEl)) {
+        statusEl.hidden = false;
+        statusEl.innerHTML = `<div>地图加载失败（${esc(String((err && err.message) || err))}）。请检查腾讯地图 Key 是否有效、是否配置了域名白名单，或稍后重试；下面的城市列表与场次时间线照常可用。</div>`;
+      }
+      if (mapEl) mapEl.hidden = true;
+      return false;
+    });
+  }
+
+  function concerts() {
+    cleanupConcertMap();
+    pendingConcertCity = "";
+    const list = getConcerts();
+    if (!list.length) {
+      app.innerHTML = `<div class="page-head"><div class="page-kicker">LIVE / MAP</div><h1 class="page-title">看过的演唱会</h1><p class="page-desc">去过的城市、听过的现场，一个一个点亮在地图上。</p></div>
+        <div class="card concert-empty">
+          <b>地图还空着</b>
+          <p>还没有记录看过的演唱会。打开 <a href="#/admin">写作后台 → 设置 → 演唱会地图</a>，一行填一场（日期 | 城市 | 场馆 | 演出 | 备注），保存后城市就会自动在地图上点亮。</p>
+        </div>`;
+      return;
+    }
+    const cities = groupConcertsByCity(list);
+    const unmapped = list.filter((c) => !c.coord || !c.city);
+    const countByCity = {};
+    list.forEach((c) => { if (c.city) countByCity[c.city] = (countByCity[c.city] || 0) + 1; });
+    const cityNames = Object.keys(countByCity);
+    let topCity = "", topCount = 0;
+    cityNames.forEach((n) => { if (countByCity[n] > topCount) { topCount = countByCity[n]; topCity = n; } });
+    const dated = list.filter((c) => c.date);
+    const latest = dated.length ? dated[0].date : "";
+    const first = dated.length ? dated[dated.length - 1].date : "";
+
+    const years = [];
+    const byYear = {};
+    list.forEach((c) => {
+      const m = String(c.date || "").match(/^(\d{4})/);
+      const y = m ? m[1] : "未标日期";
+      if (!byYear[y]) { byYear[y] = []; years.push(y); }
+      byYear[y].push(c);
+    });
+
+    const timelineHTML = years.map((y) => `
+      <div class="group-title">${esc(y)}<span>${byYear[y].length} 场</span></div>
+      <div class="card list-card tone-lilac concert-list">
+        ${byYear[y].map((c) => {
+          const clickable = !!(c.coord && c.city);
+          return `<button type="button" class="concert-row${clickable ? "" : " no-coord"}"${clickable ? ` data-city="${esc(c.city)}"` : " disabled"}>
+            <span class="concert-date">${esc(concertDateText(c.date) || "—")}</span>
+            <span class="concert-main">
+              <b>${esc(c.title || (c.venue ? c.venue + " 的现场" : c.city + " 演唱会"))}</b>
+              <em>${esc([c.city, c.venue].filter(Boolean).join(" · ") || "地点待补充")}</em>
+              ${c.note ? `<span class="concert-note">${esc(c.note)}</span>` : ""}
+            </span>
+          </button>`;
+        }).join("")}
+      </div>`).join("");
+
+    const unmappedNames = [];
+    unmapped.forEach((c) => { const n = c.city || "未填城市"; if (unmappedNames.indexOf(n) < 0) unmappedNames.push(n); });
+
+    app.innerHTML = `<div class="page-head"><div class="page-kicker">LIVE / MAP</div><h1 class="page-title">看过的演唱会</h1><p class="page-desc">去过的城市、听过的现场，一个一个点亮在地图上。点图钉或下面的场次看详情。</p></div>
+      <div class="concert-layout">
+        <section class="card concert-map-card">
+          <div class="concert-map-head">
+            <div class="concert-map-title"><b>足迹地图</b><span>${cities.length} 个城市 · ${list.length} 场现场${unmapped.length ? ` · ${unmapped.length} 场待定位` : ""}</span></div>
+            <span class="concert-map-legend">点击图钉看详情</span>
+          </div>
+          <div id="concertMap" class="concert-map" hidden></div>
+          <div id="concertMapStatus" class="concert-map-status"><div>正在加载地图…</div></div>
+          ${unmapped.length ? `<div class="concert-map-note">${esc(unmappedNames.join("、"))} 还没有坐标，暂时没标到地图上：可在后台把城市改成内置城市名，或在数据里补上 lat / lng。</div>` : ""}
+        </section>
+        <aside class="col concert-side">
+          <section class="card tone-pink">
+            <div class="stat-head">演唱会记录</div>
+            <div class="stat-row"><span>看过的场次</span><b>${list.length}</b></div>
+            <div class="stat-row"><span>去过的城市</span><b>${cityNames.length}</b></div>
+            ${latest ? `<div class="stat-row"><span>最近一场</span><b>${esc(concertDateText(latest))}</b></div>` : ""}
+            ${first && first !== latest ? `<div class="stat-row"><span>最早一场</span><b>${esc(concertDateText(first))}</b></div>` : ""}
+            ${topCity ? `<div class="stat-row"><span>最常去</span><b>${esc(topCity)}${topCount > 1 ? " · " + topCount + " 场" : ""}</b></div>` : ""}
+          </section>
+          <section class="card tone-blue concert-city-card">
+            <div class="stat-head">点亮的城市</div>
+            <div class="concert-city-chips">${cities.map((c) => `<button type="button" class="concert-city-chip" data-city="${esc(c.city)}">${esc(c.city)}<span>${c.items.length}</span></button>`).join("") || `<span class="admin-hint">还没有可以在地图上定位的城市</span>`}</div>
+          </section>
+        </aside>
+      </div>
+      <div class="concert-timeline">${timelineHTML}</div>`;
+
+    app.querySelectorAll("[data-city]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const city = b.dataset.city;
+        if (!focusConcertCity(city)) {
+          pendingConcertCity = city;
+          app.querySelectorAll(".concert-city-chip").forEach((x) => x.classList.toggle("active", x.dataset.city === city));
+        }
+      });
+    });
+
+    const key = getMapKey();
+    const statusEl = document.getElementById("concertMapStatus");
+    if (!key) {
+      if (statusEl) {
+        statusEl.innerHTML = `<div>地图还没有配置密钥：打开 <a href="#/admin">写作后台 → 设置 → 演唱会地图</a>，填入自己在 <a href="https://lbs.qq.com/" target="_blank" rel="noopener">腾讯位置服务平台（lbs.qq.com）</a> 申请的 Web 端 Key（JavaScript API GL），这里就会显示地图；城市列表和场次时间线不受影响。</div>`;
+      }
+      return;
+    }
+    initConcertMap(key, cities);
+  }
+
   function archive() {
     const groups = {};
     POSTS.forEach((p) => {
@@ -546,9 +899,11 @@
 
   function route() {
     const hash = location.hash.replace(/^#\/?/, "");
+    cleanupConcertMap();
     if (!hash) { home(); setActive("home"); }
     else if (hash === "archive") { archive(); setActive("archive"); }
     else if (hash === "notes") { notes(); setActive("notes"); }
+    else if (hash === "concerts") { concerts(); setActive("concerts"); }
     else if (hash === "about") { about(); setActive("about"); }
     else if (hash === "admin" && window.AdminView) { window.AdminView(app); setActive(""); }
     else if (hash.startsWith("post/")) { post(hash.slice(5)); setActive("home"); }
