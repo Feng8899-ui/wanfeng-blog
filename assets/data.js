@@ -7,7 +7,8 @@ const SITE = {
   "avatar": "assets/images/avatar.png?v=mxzhes81",
   "likes": "王俊凯",
   "contact": "2962639696@qq.com",
-  "intro": "喜欢周杰伦、喜欢看演唱会、精神洁癖强"
+  "intro": "喜欢周杰伦、喜欢看演唱会、精神洁癖强",
+  "tmapKey": "AOVBZ-LRWY7-ZEOXF-POHJN-SEAX3-EVFOM"
 };
 
 const TRACK = {
@@ -189,3 +190,16 @@ const NOTES = [
 ];
 
 const TAGS = ["高智 阳光","嵌入式","STM32","FreeRTOS","学习路线","LVGL","职业规划","岗位分类","嵌入式Linux","单片机","BSP"];
+
+const CONCERTS = [
+  { date: "2024-06-01", city: "长沙", venue: "长沙贺龙体育中心体育场", title: "周杰伦 嘉年华世界巡回演唱会", note: "待填" },
+  { date: "", city: "2025-06-21/22", venue: "长沙", title: "长沙贺龙体育中心体育场", note: "陶喆 Soul Power II 世界巡回演唱会 | 待填" },
+  { date: "2025-05-10", city: "长沙", venue: "长沙贺龙体育中心体育场", title: "李荣浩 黑马世界巡回演唱会", note: "待填" },
+  { date: "2026-11-14", city: "广州", venue: "广州体育馆1号馆", title: "袁一琦 UNKNOWN（未知）2026巡回演唱会", note: "待填" },
+  { date: "2026-06-27", city: "广州", venue: "广州大学城体育中心体育场", title: "林宥嘉 超级管家世界巡回演唱会", note: "待填" },
+  { date: "", city: "2025-05-23/24/25", venue: "衡阳", title: "衡阳市体育中心体育场", note: "G.E.M.邓紫棋 I AM GLORIA 世界巡回演唱会2.0 | 待填" },
+  { date: "", city: "2025-12-26~2026-01-13", venue: "广州", title: "广东省奥林匹克体育中心体育场", note: "G.E.M.邓紫棋 I AM GLORIA 世界巡回演唱会2.0 | 待填" },
+  { date: "", city: "2026-11-07/08", venue: "广州", title: "广东省奥林匹克体育中心体育场", note: "王力宏 最好的地方II 世界巡回演唱会 | 待填" },
+  { date: "2025-04-26", city: "广州", venue: "广州大学城体育中心体育场", title: "张韶涵 觅光世界巡回演唱会", note: "待填" },
+  { date: "", city: "2026-08-07/08", venue: "广州", title: "广东省奥林匹克体育中心体育场", note: "蔡依林 PLEASURE 世界巡回演唱会 2026最终场 | 待填" },
+];
