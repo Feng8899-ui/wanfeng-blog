@@ -736,6 +736,7 @@
     if (!concertMapCtx) return;
     const ctx = concertMapCtx;
     concertMapCtx = null;
+    try { ctx.route && ctx.route.destroy && ctx.route.destroy(); } catch (e) {}
     try { ctx.infoWindow && ctx.infoWindow.destroy && ctx.infoWindow.destroy(); } catch (e) {}
     try { ctx.markers && ctx.markers.destroy && ctx.markers.destroy(); } catch (e) {}
     try { ctx.map && ctx.map.destroy && ctx.map.destroy(); } catch (e) {}
@@ -766,9 +767,515 @@
       ctx.infoWindow.open();
       ctx.map.setCenter(pos);
       ctx.map.setZoom(10);
+      ctx.route && ctx.route.setFocus && ctx.route.setFocus(item.city);
     } catch (e) {}
     (ctx.root || app).querySelectorAll(".concert-city-chip").forEach((b) => b.classList.toggle("active", b.dataset.city === item.city));
     return true;
+  }
+
+  /* ---------------- 演唱会足迹轨迹：一条会自己走路的折线 ---------------- */
+
+  // 相邻两个城市之间用二次贝塞尔弧线连起来，统一向行进方向的右侧鼓出一点，
+  // 这样折返的路线（长沙 → 广州 → 衡阳）不会叠成一条线；长度都按墨卡托平面上的弧长算，
+  // 缩放地图不会改变行走节奏。轨迹是一层盖在地图上的 2D canvas，每帧用 projectToContainer 对齐像素。
+  const ROUTE_CFG = {
+    bend: 0.36,      // 控制点偏移 = 弦长 × bend，视觉上弧线鼓出约 bend / 2
+    samples: 36,     // 每段弧线的采样段数
+    lead: 560,       // 出发前在起点停一下（ms）
+    rest: 900,       // 到站后停一下（ms）
+    hold: 2500,      // 走完后把整条线留一会儿（ms）
+    fade: 640,       // 淡出后重新出发（ms）
+    walkBase: 1200,  // 每段行走的固定时长（ms）
+    walkSpan: 2800,  // 按弧长比例增加的时长（ms）
+    ripple: 900,     // 到站水波纹时长（ms）
+    ease: function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  };
+
+  function routeMercator(lat, lng) {
+    return [
+      (lng * Math.PI) / 180,
+      -Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360))
+    ];
+  }
+
+  function routeLatLng(x, y) {
+    return {
+      lat: ((2 * Math.atan(Math.exp(-y)) - Math.PI / 2) * 180) / Math.PI,
+      lng: (x * 180) / Math.PI
+    };
+  }
+
+  // 足迹站点：按「首次点亮」的先后排序（同一城市多场只算一站），没有日期的排最后
+  function concertRouteStops(cities) {
+    const stops = [];
+    (cities || []).forEach((c) => {
+      if (!c || !c.coord) return;
+      const dated = (c.items || []).filter((x) => x.sort).sort((a, b) => a.sort.localeCompare(b.sort));
+      const first = dated[0] || null;
+      const firstSort = first ? first.sort : "";
+      stops.push({
+        city: c.city,
+        lat: Number(c.coord[0]),
+        lng: Number(c.coord[1]),
+        count: (c.items || []).length,
+        firstSort: firstSort,
+        firstYM: firstSort ? firstSort.slice(0, 4) + (firstSort.slice(5, 7) !== "00" ? "." + firstSort.slice(5, 7) : "") : "",
+        firstDate: first ? concertDateText(first.date) : ""
+      });
+    });
+    stops.sort((a, b) => (a.firstSort || "9999-99-99").localeCompare(b.firstSort || "9999-99-99") || a.city.localeCompare(b.city));
+    return stops;
+  }
+
+  function buildRouteGeometry(stops) {
+    const n = stops.length;
+    const pts = [];
+    const stopS = [];
+    let total = 0;
+    let prev = null;
+    for (let i = 0; i < n - 1; i++) {
+      const a = routeMercator(stops[i].lat, stops[i].lng);
+      const b = routeMercator(stops[i + 1].lat, stops[i + 1].lng);
+      const dx = b[0] - a[0], dy = b[1] - a[1];
+      // 屏幕坐标里「行进方向的右侧」= (-dy, dx)
+      const cx = (a[0] + b[0]) / 2 - dy * ROUTE_CFG.bend;
+      const cy = (a[1] + b[1]) / 2 + dx * ROUTE_CFG.bend;
+      const N = ROUTE_CFG.samples;
+      stopS.push(total);
+      for (let k = i === 0 ? 0 : 1; k <= N; k++) {
+        const t = k / N, mt = 1 - t;
+        const x = mt * mt * a[0] + 2 * mt * t * cx + t * t * b[0];
+        const y = mt * mt * a[1] + 2 * mt * t * cy + t * t * b[1];
+        if (prev) total += Math.hypot(x - prev.mx, y - prev.my);
+        const ll = routeLatLng(x, y);
+        const p = { lat: ll.lat, lng: ll.lng, mx: x, my: y, s: total };
+        pts.push(p);
+        prev = p;
+      }
+    }
+    stopS.push(total);
+    const totalS = total || 1;
+    const stopFrac = stopS.map((s, i) => (i === stopS.length - 1 ? 1 : s / totalS));
+
+    const phases = [];
+    let t = 0;
+    phases.push({ type: "lead", start: 0, dur: ROUTE_CFG.lead, stop: 0 });
+    t = ROUTE_CFG.lead;
+    for (let i = 0; i < n - 1; i++) {
+      const dur = Math.round(ROUTE_CFG.walkBase + ROUTE_CFG.walkSpan * (stopFrac[i + 1] - stopFrac[i]));
+      phases.push({ type: "walk", start: t, dur: dur, leg: i });
+      t += dur;
+      phases.push({ type: "rest", start: t, dur: ROUTE_CFG.rest, stop: i + 1 });
+      t += ROUTE_CFG.rest;
+    }
+    phases.push({ type: "hold", start: t, dur: ROUTE_CFG.hold, stop: n - 1 });
+    t += ROUTE_CFG.hold;
+    phases.push({ type: "fade", start: t, dur: ROUTE_CFG.fade });
+    t += ROUTE_CFG.fade;
+
+    return { stops: stops, pts: pts, stopFrac: stopFrac, phases: phases, cycle: t };
+  }
+
+  // 按时间 T 取当前这一帧的轨迹状态：走到哪（p ∈ [0,1]）、淡出程度、正在响的水波纹
+  function routeSample(geom, T) {
+    const tt = ((T % geom.cycle) + geom.cycle) % geom.cycle;
+    const phases = geom.phases;
+    let ph = phases[phases.length - 1];
+    for (let i = 0; i < phases.length; i++) {
+      if (tt < phases[i].start + phases[i].dur) { ph = phases[i]; break; }
+    }
+    const e = Math.max(0, Math.min(1, (tt - ph.start) / ph.dur));
+    let p = 1, fade = 1;
+    if (ph.type === "lead") p = 0;
+    else if (ph.type === "walk") {
+      const a = geom.stopFrac[ph.leg], b = geom.stopFrac[ph.leg + 1];
+      p = a + (b - a) * ROUTE_CFG.ease(e);
+    } else if (ph.type === "rest") p = geom.stopFrac[ph.stop];
+    else if (ph.type === "fade") fade = 1 - e;
+
+    const ripples = [];
+    const add = (stop, start) => {
+      const age = tt - start;
+      if (age >= 0 && age <= ROUTE_CFG.ripple) ripples.push({ stop: stop, e: age / ROUTE_CFG.ripple });
+    };
+    add(0, 0);
+    phases.forEach((q) => { if (q.type === "rest") add(q.stop, q.start); });
+    const hold = phases.find((q) => q.type === "hold");
+    if (hold) {
+      for (let k = 1; k * 850 < hold.dur; k++) add(hold.stop, hold.start + k * 850);
+    }
+    return { phase: ph, e: e, p: p, fade: fade, ripples: ripples, tt: tt };
+  }
+
+  function routeCaption(geom, sample, prefix) {
+    const stops = geom.stops, ph = sample.phase;
+    let text;
+    if (ph.type === "lead") {
+      text = "从 " + stops[0].city + " 出发" + (stops[0].firstYM ? " · " + stops[0].firstYM : "");
+    } else if (ph.type === "walk") {
+      const s = stops[ph.leg + 1];
+      text = "前往 " + s.city + (s.firstYM ? " · " + s.firstYM : "");
+    } else if (ph.type === "rest") {
+      const s = stops[ph.stop];
+      text = "第 " + (ph.stop + 1) + " 站 · " + s.city + (s.firstYM ? " · " + s.firstYM : "");
+    } else {
+      const a = stops[0].firstYM, b = stops[stops.length - 1].firstYM;
+      text = "走完 " + stops.length + " 个城市" + (a && b && a !== b ? " · " + a + " → " + b : (b ? " · " + b : ""));
+    }
+    return (prefix || "") + text;
+  }
+
+  // 在累计像素长度 cum 上定位距离 s 处的点，同时返回它落在哪一段采样上（画部分路径用）
+  function locateRoutePx(cum, xy, s) {
+    const n = cum.length;
+    if (s <= 0) return { x: xy[0].x, y: xy[0].y, idx: 0, t: 0 };
+    if (s >= cum[n - 1]) return { x: xy[n - 1].x, y: xy[n - 1].y, idx: n - 1, t: 1 };
+    let lo = 0, hi = n - 1;
+    while (hi - lo > 1) {
+      const mid = (lo + hi) >> 1;
+      if (cum[mid] <= s) lo = mid; else hi = mid;
+    }
+    const seg = cum[hi] - cum[lo] || 1;
+    const t = (s - cum[lo]) / seg;
+    return {
+      x: xy[lo].x + (xy[hi].x - xy[lo].x) * t,
+      y: xy[lo].y + (xy[hi].y - xy[lo].y) * t,
+      idx: lo, t: t
+    };
+  }
+
+  // fitBounds 的留白：给图钉本身（高 38px）和轨迹状态条留出位置，窄屏时上方多留一点
+  function concertFitPadding(isHome, mapEl) {
+    if (isHome) return { top: 40, bottom: 10, left: 14, right: 14 };
+    const w = (mapEl && mapEl.clientWidth) || 674;
+    if (w < 480) return { top: 86, bottom: 46, left: 26, right: 56 };
+    return 56;
+  }
+
+  // 自己算一遍 fitBounds 之后的 zoom（fitBounds 是带动画的，调用后马上读 getZoom 拿到的还是旧值）。
+  // 腾讯地图 GL 用 256px 瓦片：像素 / 墨卡托单位 = 256 × 2^zoom / 2π，和 fitBounds 的结果一致。
+  function routeFitZoom(stops, mapEl, padding) {
+    const w = (mapEl && mapEl.clientWidth) || 674;
+    const h = (mapEl && mapEl.clientHeight) || 440;
+    const pad = typeof padding === "number"
+      ? { top: padding, bottom: padding, left: padding, right: padding }
+      : (padding || { top: 0, bottom: 0, left: 0, right: 0 });
+    const usableW = Math.max(40, w - pad.left - pad.right);
+    const usableH = Math.max(40, h - pad.top - pad.bottom);
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+    stops.forEach((s) => {
+      const m = routeMercator(s.lat, s.lng);
+      if (m[0] < minX) minX = m[0];
+      if (m[0] > maxX) maxX = m[0];
+      if (m[1] < minY) minY = m[1];
+      if (m[1] > maxY) maxY = m[1];
+    });
+    const k = Math.min(usableW / Math.max(1e-9, maxX - minX), usableH / Math.max(1e-9, maxY - minY));
+    return Math.log(k * 2 * Math.PI / 256) / Math.LN2;
+  }
+
+  function initConcertRoute(map, mapEl, cities, opts) {
+    opts = opts || {};
+    const stops = concertRouteStops(cities);
+    if (stops.length < 2 || !mapEl || !window.TMap) return null;
+    const geom = buildRouteGeometry(stops);
+    const canvas = document.createElement("canvas");
+    canvas.className = "concert-route-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    mapEl.appendChild(canvas);
+    const c2d = canvas.getContext("2d");
+
+    const reduce = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const holdPhase = geom.phases.find((q) => q.type === "hold");
+    const state = {
+      T: reduce && holdPhase ? holdPhase.start + 10 : 0,
+      paused: reduce,
+      focus: "",
+      fitZoom: routeFitZoom(stops, mapEl, concertFitPadding(!!opts.isHome, mapEl)),
+      w: 0, h: 0, dpr: 0,
+      lastKey: "", away: false, destroyed: false
+    };
+
+    const bar = opts.isHome ? null : document.getElementById("concertRouteBar");
+    const barText = bar ? bar.querySelector(".concert-route-text") : null;
+    const btnToggle = bar ? bar.querySelector('[data-route="toggle"]') : null;
+    const btnReplay = bar ? bar.querySelector('[data-route="replay"]') : null;
+    const onUnfocus = typeof opts.onUnfocus === "function" ? opts.onUnfocus : null;
+
+    function syncBar(force, away) {
+      if (!bar) return;
+      if (reduce) { bar.hidden = true; return; }
+      bar.hidden = false;
+      let mode, text;
+      if (away) {
+        mode = "away";
+        text = "已放大查看 · 点重播回到全程";
+      } else {
+        mode = state.paused ? "paused" : "walking";
+        text = routeCaption(geom, routeSample(geom, state.T), state.paused ? "已暂停 · " : "");
+      }
+      const key = mode + "|" + text;
+      if (!force && key === state.lastKey) return;
+      state.lastKey = key;
+      bar.dataset.mode = mode;
+      if (barText) barText.textContent = text;
+      if (btnToggle) {
+        btnToggle.hidden = !!away;
+        btnToggle.classList.toggle("is-play", state.paused);
+        btnToggle.setAttribute("aria-label", state.paused ? "继续行走" : "暂停行走");
+        btnToggle.title = state.paused ? "继续行走" : "暂停行走";
+      }
+    }
+
+    function paint(T) {
+      const w = mapEl.clientWidth, h = mapEl.clientHeight;
+      if (!w || !h) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      if (state.w !== w || state.h !== h || state.dpr !== dpr) {
+        state.w = w; state.h = h; state.dpr = dpr;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+      }
+      const ctx = c2d;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, w, h);
+
+      // 聚焦到某个城市或手动放得很大时，把轨迹藏起来，留出干净的城市视图；
+      // 手动缩回全程附近（zoom ≤ fitZoom + 0.6）时自动恢复
+      const z = map.getZoom();
+      if (state.focus && state.fitZoom > 0 && z <= state.fitZoom + 0.6) {
+        state.focus = "";
+        if (onUnfocus) { try { onUnfocus(); } catch (e) {} }
+      }
+      const away = !!state.focus || (state.fitZoom > 0 && z > state.fitZoom + 1.5);
+      syncBar(false, away);
+      if (away) return;
+
+      const pts = geom.pts, n = pts.length;
+      const xy = new Array(n);
+      const cum = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const q = map.projectToContainer(new window.TMap.LatLng(pts[i].lat, pts[i].lng));
+        xy[i] = { x: q.x, y: q.y };
+        if (i) cum[i] = cum[i - 1] + Math.hypot(xy[i].x - xy[i - 1].x, xy[i].y - xy[i - 1].y);
+      }
+      const totalPx = cum[n - 1] || 1;
+      const sample = routeSample(geom, T);
+      const p = sample.p, fade = sample.fade;
+      const head = locateRoutePx(cum, xy, p * totalPx);
+
+      const traceFull = () => {
+        ctx.beginPath();
+        ctx.moveTo(xy[0].x, xy[0].y);
+        for (let i = 1; i < n; i++) ctx.lineTo(xy[i].x, xy[i].y);
+      };
+      const tracePart = () => {
+        ctx.beginPath();
+        ctx.moveTo(xy[0].x, xy[0].y);
+        for (let i = 1; i <= head.idx; i++) ctx.lineTo(xy[i].x, xy[i].y);
+        if (head.idx < n - 1) ctx.lineTo(head.x, head.y);
+      };
+
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // 1）还没走到的路线：白色衬底 + 珊瑚色圆点虚线
+      traceFull();
+      ctx.setLineDash([]);
+      ctx.strokeStyle = "rgba(255, 252, 247, 0.62)";
+      ctx.lineWidth = 7;
+      ctx.stroke();
+      ctx.strokeStyle = "rgba(168, 80, 58, 0.58)";
+      ctx.lineWidth = 2.4;
+      ctx.setLineDash([0.1, 9]);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (p > 0.0005 && fade > 0.001) {
+        ctx.save();
+        ctx.globalAlpha = fade;
+
+        // 2）已经走过的路线：白色衬底 + 从珊瑚到玫红的渐变实线
+        tracePart();
+        ctx.strokeStyle = "rgba(255, 252, 247, 0.96)";
+        ctx.lineWidth = 7.5;
+        ctx.stroke();
+        const grad = ctx.createLinearGradient(xy[0].x, xy[0].y, xy[n - 1].x, xy[n - 1].y);
+        grad.addColorStop(0, "#d96b43");
+        grad.addColorStop(0.5, "#c75350");
+        grad.addColorStop(1, "#a84f66");
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 3.8;
+        ctx.stroke();
+        // 沿线向前流动的小光点
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([0.1, 16]);
+        ctx.lineDashOffset = -((T * 0.024) % 16);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 3）光点身后的彗尾
+        const sHead = p * totalPx;
+        const tail = Math.min(64, sHead);
+        for (let d = 4; d <= tail; d += 3) {
+          const q = locateRoutePx(cum, xy, sHead - d);
+          const k = 1 - d / 64;
+          ctx.globalAlpha = fade * 0.34 * k * k;
+          ctx.fillStyle = "#d2603f";
+          ctx.beginPath();
+          ctx.arc(q.x, q.y, 1 + 4.5 * k, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = fade;
+
+        // 4）到站水波纹
+        sample.ripples.forEach((r) => {
+          const sp = locateRoutePx(cum, xy, geom.stopFrac[r.stop] * totalPx);
+          const er = 1 - Math.pow(1 - r.e, 3);
+          ctx.save();
+          ctx.globalAlpha = fade * (1 - r.e) * 0.6;
+          ctx.strokeStyle = "#c2503a";
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 7 + 30 * er, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.restore();
+        });
+
+        // 5）已经点亮的站点：白底珊瑚圈
+        for (let i = 0; i < stops.length; i++) {
+          if (p + 1e-4 < geom.stopFrac[i]) continue;
+          const sp = locateRoutePx(cum, xy, geom.stopFrac[i] * totalPx);
+          ctx.fillStyle = "#fffdf9";
+          ctx.strokeStyle = "#c2503a";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.arc(sp.x, sp.y, 4.6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // 6）正在行走的光点：外发光 + 呼吸光环 + 白盘渐变芯
+      if (fade > 0.001) {
+        const hx = head.x, hy = head.y;
+        ctx.save();
+        ctx.globalAlpha = fade;
+        const glow = ctx.createRadialGradient(hx, hy, 0, hx, hy, 26);
+        glow.addColorStop(0, "rgba(214, 98, 64, 0.42)");
+        glow.addColorStop(0.5, "rgba(214, 98, 64, 0.14)");
+        glow.addColorStop(1, "rgba(214, 98, 64, 0)");
+        ctx.fillStyle = glow;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 26, 0, Math.PI * 2);
+        ctx.fill();
+
+        const ph = (T % 1500) / 1500;
+        ctx.globalAlpha = fade * (1 - ph) * 0.5;
+        ctx.strokeStyle = "#c2503a";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 9 + 15 * ph, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.globalAlpha = fade;
+        ctx.shadowColor = "rgba(70, 32, 18, 0.32)";
+        ctx.shadowBlur = 8;
+        ctx.shadowOffsetY = 2;
+        ctx.fillStyle = "#fffdf9";
+        ctx.beginPath();
+        ctx.arc(hx, hy, 8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowColor = "transparent";
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        const core = ctx.createRadialGradient(hx - 1.6, hy - 1.8, 0.4, hx, hy, 5.4);
+        core.addColorStop(0, "#f0905f");
+        core.addColorStop(0.6, "#d15a45");
+        core.addColorStop(1, "#a8435f");
+        ctx.fillStyle = core;
+        ctx.beginPath();
+        ctx.arc(hx, hy, 5.1, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    let raf = 0, lastTs = 0;
+    function tick(ts) {
+      if (state.destroyed) return;
+      raf = requestAnimationFrame(tick);
+      const dt = lastTs ? Math.min(80, ts - lastTs) : 16;
+      lastTs = ts;
+      if (!state.paused && document.visibilityState !== "hidden") {
+        state.T = (state.T + dt) % geom.cycle;
+      }
+      paint(state.T);
+    }
+
+    function replay() {
+      if (state.destroyed) return;
+      state.focus = "";
+      state.paused = reduce;
+      state.T = reduce && holdPhase ? holdPhase.start + 10 : 0;
+      if (onUnfocus) { try { onUnfocus(); } catch (e) {} }
+      try {
+        if (window.TMap && window.TMap.LatLngBounds) {
+          const bounds = new window.TMap.LatLngBounds();
+          stops.forEach((s) => bounds.extend(new window.TMap.LatLng(s.lat, s.lng)));
+          const padding = concertFitPadding(!!opts.isHome, mapEl);
+          state.fitZoom = routeFitZoom(stops, mapEl, padding);
+          map.fitBounds(bounds, { padding: padding });
+        }
+      } catch (e) {}
+      syncBar(true, false);
+    }
+
+    function toggle() {
+      if (reduce || state.destroyed) return;
+      state.paused = !state.paused;
+      syncBar(true, false);
+    }
+
+    function onToggle() { toggle(); }
+    function onReplay() { replay(); }
+    // 放大查看城市时整条状态条都可以点，点了就回到全程并重播
+    function onBarClick(e) {
+      if (e.target && e.target.closest && e.target.closest("button")) return;
+      if (bar && bar.dataset.mode === "away") replay();
+    }
+    if (btnToggle) btnToggle.addEventListener("click", onToggle);
+    if (btnReplay) btnReplay.addEventListener("click", onReplay);
+    if (bar) bar.addEventListener("click", onBarClick);
+
+    function destroy() {
+      if (state.destroyed) return;
+      state.destroyed = true;
+      cancelAnimationFrame(raf);
+      if (btnToggle) btnToggle.removeEventListener("click", onToggle);
+      if (btnReplay) btnReplay.removeEventListener("click", onReplay);
+      if (bar) { bar.removeEventListener("click", onBarClick); bar.hidden = true; bar.dataset.mode = ""; }
+      if (canvas.parentNode) canvas.parentNode.removeChild(canvas);
+    }
+
+    if (bar && reduce) bar.hidden = true;
+    raf = requestAnimationFrame(tick);
+
+    return {
+      replay: replay,
+      toggle: toggle,
+      destroy: destroy,
+      setFocus: function (city) {
+        if (state.destroyed) return;
+        state.focus = String(city || "");
+        syncBar(true, !!state.focus);
+      }
+    };
   }
 
   function initConcertMap(key, cities, opts) {
@@ -804,7 +1311,7 @@
         offset: { x: 0, y: -36 }
       });
       infoWindow.close();
-      concertMapCtx = { map: map, markers: markers, infoWindow: infoWindow, cities: cities, root: opts.root || app };
+      concertMapCtx = { map: map, markers: markers, infoWindow: infoWindow, cities: cities, root: opts.root || app, route: null };
       if (markers && markers.on) {
         markers.on("click", (evt) => {
           const city = evt && evt.geometry && evt.geometry.properties && evt.geometry.properties.city;
@@ -815,9 +1322,21 @@
         try {
           const bounds = new TMap.LatLngBounds();
           cities.forEach((c) => bounds.extend(new TMap.LatLng(c.coord[0], c.coord[1])));
-          map.fitBounds(bounds, { padding: opts.isHome ? 18 : 56 });
+          map.fitBounds(bounds, { padding: concertFitPadding(!!opts.isHome, mapEl) });
         } catch (e) {}
       }
+      try {
+        concertMapCtx.route = initConcertRoute(map, mapEl, cities, {
+          isHome: !!opts.isHome,
+          onUnfocus: function () {
+            try { infoWindow.close(); } catch (e) {}
+            try {
+              const root = (concertMapCtx && concertMapCtx.root) || app;
+              root.querySelectorAll(".concert-city-chip.active").forEach((b) => b.classList.remove("active"));
+            } catch (e) {}
+          }
+        });
+      } catch (e) {}
       if (pendingConcertCity && !opts.isHome) {
         const want = pendingConcertCity;
         pendingConcertCity = "";
@@ -891,8 +1410,21 @@
             <div class="concert-map-title"><b>足迹地图</b><span>${cities.length} 个城市 · ${list.length} 场现场${unmapped.length ? ` · ${unmapped.length} 场待定位` : ""}</span></div>
             <span class="concert-map-legend">点击图钉看详情</span>
           </div>
-          <div id="concertMap" class="concert-map" hidden></div>
-          <div id="concertMapStatus" class="concert-map-status"><div>正在加载地图…</div></div>
+          <div class="concert-map-wrap">
+            <div id="concertMap" class="concert-map" hidden></div>
+            <div id="concertRouteBar" class="concert-route-bar" hidden data-mode="walking">
+              <span class="concert-route-live" aria-hidden="true"></span>
+              <span class="concert-route-text">足迹轨迹</span>
+              <button type="button" class="concert-route-btn" data-route="toggle" aria-label="暂停行走" title="暂停行走">
+                <svg class="icon-pause" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg>
+                <svg class="icon-play" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5.4v13.2a1 1 0 0 0 1.52.85l10.6-6.6a1 1 0 0 0 0-1.7L9.52 4.55A1 1 0 0 0 8 5.4z"/></svg>
+              </button>
+              <button type="button" class="concert-route-btn" data-route="replay" aria-label="重播足迹" title="重播足迹（回到全程）">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4.2 4.6v4.2h4.2"/></svg>
+              </button>
+            </div>
+            <div id="concertMapStatus" class="concert-map-status"><div>正在加载地图…</div></div>
+          </div>
           ${unmapped.length ? `<div class="concert-map-note">${esc(unmappedNames.join("、"))} 还没有坐标，暂时没标到地图上：可在后台把城市改成内置城市名，或在数据里补上 lat / lng。</div>` : ""}
         </section>
         <aside class="col concert-side">
