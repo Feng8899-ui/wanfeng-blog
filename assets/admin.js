@@ -181,6 +181,49 @@
     }).filter(Boolean).join("\n");
   }
 
+  /* 旅游文本 <-> 数组：每行「日期 | 城市 | 景点 / 行程 | 备注（| 纬度,经度）」，日期可省略 */
+  function parseTravelText(text) {
+    const out = [];
+    String(text || "").replace(/\r\n?/g, "\n").split("\n")
+      .map((line) => line.trim()).filter(Boolean)
+      .forEach((line) => {
+        const parts = line.split(/\s*[|｜]\s*/).map((s) => s.trim());
+        if (!parts.length) return;
+        const firstIsDate = isConcertDate(parts[0]);
+        if (parts.length === 1 && firstIsDate) return;
+        let date = "";
+        let rest = parts;
+        if (firstIsDate) { date = normConcertDate(parts[0]); rest = parts.slice(1); }
+        const city = rest[0] || "";
+        const spot = rest[1] || "";
+        let note = rest[2] || "";
+        if (!city && !spot && !note) return;
+        const item = { date: date, city: city, spot: spot, note: note };
+        const extra = rest.slice(3).filter(Boolean);
+        if (extra.length) {
+          const m = extra.length === 1 ? extra[0].match(/^(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)$/) : null;
+          if (m && Math.abs(Number(m[1])) <= 90 && Math.abs(Number(m[2])) <= 180) {
+            item.lat = Number(m[1]);
+            item.lng = Number(m[2]);
+          } else {
+            item.note = [note].concat(extra).filter(Boolean).join(" | ");
+          }
+        }
+        out.push(item);
+      });
+    return out;
+  }
+
+  function travelsToText(list) {
+    return (list || []).map((c) => {
+      const cells = [c.date || "", c.city || "", c.spot || "", c.note || ""];
+      if (!cells[0]) cells.shift();
+      if (hasCoord(c)) cells.push(Number(c.lat) + "," + Number(c.lng));
+      while (cells.length && !cells[cells.length - 1]) cells.pop();
+      return cells.join(" | ");
+    }).filter(Boolean).join("\n");
+  }
+
   function parseData(src) {
     const factory = new Function(
       src + "\nreturn {" +
@@ -191,7 +234,8 @@
       " posts: typeof POSTS !== 'undefined' ? POSTS : []," +
       " notes: typeof NOTES !== 'undefined' ? NOTES : []," +
       " tags: typeof TAGS !== 'undefined' ? TAGS : []," +
-      " concerts: typeof CONCERTS !== 'undefined' ? CONCERTS : [] };"
+      " concerts: typeof CONCERTS !== 'undefined' ? CONCERTS : []" +
+      ", travels: typeof TRAVELS !== 'undefined' ? TRAVELS : [] };"
     );
     const d = factory();
     return {
@@ -221,6 +265,16 @@
           city: String((c && c.city) || ""),
           venue: String((c && c.venue) || ""),
           title: String((c && c.title) || ""),
+          note: String((c && c.note) || "")
+        };
+        if (hasCoord(c)) { item.lat = Number(c.lat); item.lng = Number(c.lng); }
+        return item;
+      }),
+      travels: (d.travels || []).map((c) => {
+        const item = {
+          date: String((c && c.date) || ""),
+          city: String((c && c.city) || ""),
+          spot: String((c && c.spot) || ""),
           note: String((c && c.note) || "")
         };
         if (hasCoord(c)) { item.lat = Number(c.lat); item.lng = Number(c.lng); }
@@ -286,6 +340,16 @@
         (hasCoord(c) ? ", lat: " + Number(c.lat) + ", lng: " + Number(c.lng) : "") + " },");
     });
     if (concertList.length) out.push("];");
+    out.push("");
+    const travelList = d.travels || [];
+    out.push("const TRAVELS = [");
+    if (!travelList.length) out[out.length - 1] = "const TRAVELS = [];";
+    travelList.forEach((c) => {
+      out.push("  { date: " + q(c.date || "") + ", city: " + q(c.city || "") + ", spot: " + q(c.spot || "") +
+        ", note: " + q(c.note || "") +
+        (hasCoord(c) ? ", lat: " + Number(c.lat) + ", lng: " + Number(c.lng) : "") + " },");
+    });
+    if (travelList.length) out.push("];");
     out.push("");
     return out.join("\n");
   }
@@ -646,7 +710,7 @@
   const Core = {
     parseData, serialize, textToHtml, htmlToText, b64encode, b64decode,
     genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview, autoFormat,
-    concertsToText, parseConcertText
+    concertsToText, parseConcertText, travelsToText, parseTravelText
   };
   if (typeof G.AdminCore === "undefined") G.AdminCore = Core;
 
@@ -981,11 +1045,16 @@
         <label for="setConcerts">看过的演唱会 <span class="field-tip">格式：日期 | 城市 | 场馆 | 演出 | 备注（备注可省略；最后可再加一格「纬度,经度」精确到场馆）</span></label>
         <textarea id="setConcerts" rows="6" spellcheck="false" placeholder="2024-05-18 | 上海 | 梅赛德斯-奔驰文化中心 | 周杰伦 嘉年华世界巡回演唱会 | 内场第三排">${esc(concertsToText(state.data.concerts))}</textarea>
       </div>
+      <div class="admin-panel-head admin-settings-head"><b>旅游地图</b><span class="admin-hint">一行一处，用 | 分隔；日期可省略，也可只写到月份（2025-05），城市会自动点亮并按第一次去的先后连成旅行轨迹</span></div>
       <div class="field">
-        <label for="setMapKey">腾讯地图 Key <span class="field-tip">只在「演唱会」页用的地图需要；留空则只显示城市列表和时间线</span></label>
+        <label for="setTravels">去过的地方 <span class="field-tip">格式：日期 | 城市 | 景点 / 行程 | 备注（景点、备注可省略；最后可再加一格「纬度,经度」精确定位）</span></label>
+        <textarea id="setTravels" rows="6" spellcheck="false" placeholder="2025-05-01 | 大理 | 洱海 · 大理古城 | 环洱海骑行&#10;2024-10 | 成都 | 宽窄巷子 · 大熊猫基地&#10;2023-08 | 东京 | 浅草寺 · 涩谷">${esc(travelsToText(state.data.travels))}</textarea>
+      </div>
+      <div class="field">
+        <label for="setMapKey">腾讯地图 Key <span class="field-tip">「演唱会」和「旅行」两张地图共用这个 Key；留空则只显示城市列表和时间线</span></label>
         <input id="setMapKey" type="text" value="${esc((state.data.site && state.data.site.tmapKey) || "")}" placeholder="请到腾讯位置服务平台官网申请自己的 key 后替换此处占位符" spellcheck="false" autocomplete="off" />
       </div>
-      <p class="admin-hint admin-hint-block">地图使用腾讯地图 GL JS（JavaScript API GL）。申请 Key：打开 <a href="https://lbs.qq.com/" target="_blank" rel="noopener">lbs.qq.com</a> 登录 →「控制台」→「应用管理」→「我的应用」→「创建应用」→「添加 Key」，勾选「Web 端 (JavaScript API GL)」、不勾任何产品；把生成的 Key 填进上面这一栏，并建议在 Key 设置里把域名白名单设为 <code>feng8899-ui.github.io</code>（Key 会写进公开的 data.js，白名单能防止被别人盗用）。城市按内置的常见城市坐标自动打点；没收录的写成附近城市名，或在末尾补一格经纬度。</p>
+      <p class="admin-hint admin-hint-block">地图使用腾讯地图 GL JS（JavaScript API GL）。申请 Key：打开 <a href="https://lbs.qq.com/" target="_blank" rel="noopener">lbs.qq.com</a> 登录 →「控制台」→「应用管理」→「我的应用」→「创建应用」→「添加 Key」，勾选「Web 端 (JavaScript API GL)」、不勾任何产品；把生成的 Key 填进上面这一栏，并建议在 Key 设置里把域名白名单设为 <code>feng8899-ui.github.io</code>（Key 会写进公开的 data.js，白名单能防止被别人盗用）。城市按内置的常见城市坐标自动打点（旅行还内置了大理、丽江、敦煌、东京、巴黎等 100 多个热门目的地）；没收录的写成附近城市名，或在末尾补一格经纬度。</p>
 
       <div class="admin-actions">
         <button class="btn btn-primary" data-act="save-settings" ${state.busy ? "disabled" : ""}>${state.busy ? "提交中…" : "保存并发布"}</button>
@@ -1539,6 +1608,7 @@
       return;
     }
     const concerts = parseConcertText(g("setConcerts"));
+    const travels = parseTravelText(g("setTravels"));
     const mapKey = g("setMapKey").trim();
     if (mapKey && !/^[A-Za-z0-9_-]{12,}$/.test(mapKey)) {
       state.msg = { type: "err", text: "腾讯地图 Key 格式看起来不对：应是一串字母、数字和短横线（例如 XXXXX-XXXXX-XXXXX-XXXXX-XXXXX-XXXXX）。暂时留空也可以，演唱会页会显示配置提示。" };
@@ -1550,6 +1620,7 @@
     const prevPlaylist = state.data.playlist.slice();
     const prevTrack = Object.assign({}, state.data.track);
     const prevConcerts = state.data.concerts.slice();
+    const prevTravels = (state.data.travels || []).slice();
     const first = playlist[0];
     state.data.site = Object.assign({}, state.data.site, {
       name: name,
@@ -1566,6 +1637,7 @@
     state.data.tags = tags;
     state.data.playlist = playlist;
     state.data.concerts = concerts;
+    state.data.travels = travels;
     state.data.track = Object.assign({}, state.data.track, {
       title: first.title,
       artist: first.artist,
@@ -1588,6 +1660,7 @@
       state.data.playlist = prevPlaylist;
       state.data.track = prevTrack;
       state.data.concerts = prevConcerts;
+      state.data.travels = prevTravels;
       state.busy = false;
       state.msg = { type: "err", text: friendlyError(err) };
     }

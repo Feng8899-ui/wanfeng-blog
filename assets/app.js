@@ -397,6 +397,77 @@
     }
   }
 
+  // 首页的「去过的地方」卡片：和演唱会卡片同款，换一套青蓝色主题；没记录时给添加提示
+  function homeTravelHTML() {
+    const list = getTravels();
+    if (!list.length) {
+      return `<section class="card tone-blue home-concert home-concert-empty" id="homeTravel">
+        <div class="home-concert-head">
+          <div class="home-concert-title"><b>去过的地方</b><span>还没有记录</span></div>
+          <a class="home-concert-more" href="#/travels">去添加 →</a>
+        </div>
+        <p class="home-concert-tip">在 <a href="#/admin">写作后台 → 设置 → 旅游地图</a> 里填上去过的地方，城市就会在这里连成一条旅行轨迹。</p>
+      </section>`;
+    }
+    const cities = groupConcertsByCity(list);
+    const unmapped = list.filter((c) => !c.coord || !c.city);
+    const dated = list.filter((c) => c.sort);
+    const latest = dated.length ? dated[0] : null;
+    const key = getMapKey();
+    let statusHTML;
+    if (!key) {
+      statusHTML = `<div>地图还没有配置腾讯地图 Key：在 <a href="#/admin">写作后台 → 设置 → 旅游地图</a> 里填上，这里就会显示旅行轨迹；也可以先 <a href="#/travels">看全部 ${list.length} 次 →</a></div>`;
+    } else if (!cities.length) {
+      statusHTML = `<div>还没有可以在地图上定位的城市：在 <a href="#/admin">写作后台</a> 里把城市改成内置城市名，或补上经纬度。</div>`;
+    } else {
+      statusHTML = `<div>正在加载地图…</div>`;
+    }
+    const latestText = latest
+      ? `<b>${esc(concertDateText(latest.date))}</b> · ${esc([latest.city, latest.spot].filter(Boolean).join(" "))}`
+      : "还没有标注日期的行程";
+    return `<section class="card tone-blue home-concert" id="homeTravel">
+      <div class="home-concert-head">
+        <div class="home-concert-title"><b>去过的地方</b><span>${cities.length} 个城市 · ${list.length} 次旅行${unmapped.length ? ` · ${unmapped.length} 处待定位` : ""}</span></div>
+        <a class="home-concert-more" href="#/travels">旅行足迹 →</a>
+      </div>
+      <div id="homeTravelMap" class="concert-map home-concert-map" hidden></div>
+      <div id="homeTravelMapStatus" class="concert-map-status home-concert-status">${statusHTML}</div>
+      <div class="home-concert-foot">
+        <span>最近一次 ${latestText}</span>
+        <a class="home-concert-link" href="#/travels">全部 ${list.length} 次 →</a>
+      </div>
+    </section>`;
+  }
+
+  function initHomeTravelMap() {
+    const key = getMapKey();
+    if (!key) return;
+    const cities = groupConcertsByCity(getTravels());
+    const card = document.getElementById("homeTravel");
+    const mapEl = document.getElementById("homeTravelMap");
+    if (!card || !mapEl || !cities.length) return;
+    const start = () => {
+      if (!document.body.contains(mapEl)) return;
+      initConcertMap(key, cities, {
+        ctxKey: "travel",
+        palette: "travel",
+        mapId: "homeTravelMap",
+        statusId: "homeTravelMapStatus",
+        root: card,
+        isHome: true,
+        failNote: "点「旅行足迹」可以看完整列表和时间线。"
+      });
+    };
+    if ("IntersectionObserver" in window) {
+      const io = new IntersectionObserver((entries) => {
+        if (entries.some((e) => e.isIntersecting)) { io.disconnect(); start(); }
+      }, { rootMargin: "180px" });
+      io.observe(card);
+    } else {
+      start();
+    }
+  }
+
   function home() {
     const visible = POSTS.slice(0, 11);
     const playlist = getPlaylist();
@@ -446,6 +517,7 @@
           ${visible.map(postRow).join("")}
         </section>
         ${homeConcertHTML()}
+        ${homeTravelHTML()}
       </section>
       <aside class="col col-right">
         ${calendarHTML()}
@@ -471,6 +543,7 @@
     }));
     bindPlayer();
     initHomeConcertMap();
+    initHomeTravelMap();
   }
 
   function bindPlayer() {
@@ -591,6 +664,52 @@
     "中国台北": [25.0330, 121.5654]
   };
 
+  // 旅游常见目的地坐标（近似中心点，GCJ-02 / 境外为 WGS84 近似值）：
+  // 和上面的城市表一起用于「旅游地图」；没收录的地方仍可在数据里写 lat / lng
+  const TRAVEL_CITIES = {
+    // 国内热门目的地
+    "大理": [25.6065, 100.2676], "丽江": [26.8550, 100.2278], "香格里拉": [27.8290, 99.7060],
+    "西双版纳": [22.0070, 100.7970], "腾冲": [25.0200, 98.4970], "九寨沟": [33.2600, 103.9180],
+    "稻城": [29.0370, 100.2980], "康定": [30.0500, 101.9600], "峨眉山": [29.5520, 103.4840],
+    "乐山": [29.5520, 103.7650], "都江堰": [31.0000, 103.6200], "黄山": [30.1330, 118.1680],
+    "宏村": [30.0030, 117.9880], "婺源": [29.2480, 117.8610], "景德镇": [29.2690, 117.1780],
+    "庐山": [29.5720, 115.9830], "凤凰": [27.9480, 109.6000], "恩施": [30.2720, 109.4880],
+    "阳朔": [24.7780, 110.4970], "北海": [21.4810, 109.1200], "万宁": [18.8000, 110.3900],
+    "敦煌": [40.1420, 94.6620], "嘉峪关": [39.7720, 98.2890], "张掖": [38.9250, 100.4490],
+    "青海湖": [36.9000, 100.2000], "茶卡": [36.7800, 99.0800], "喀什": [39.4700, 75.9900],
+    "伊宁": [43.9090, 81.3240], "喀纳斯": [48.7000, 87.0300], "吐鲁番": [42.9510, 89.1900],
+    "呼伦贝尔": [49.2110, 119.7650], "满洲里": [49.5980, 117.3790], "阿尔山": [47.1770, 119.9430],
+    "锡林郭勒": [43.9330, 116.0470], "长白山": [42.1000, 128.0600], "延吉": [42.8910, 129.5090],
+    "雪乡": [44.3300, 128.9200], "漠河": [52.9720, 122.5380], "威海": [37.5130, 122.1200],
+    "蓬莱": [37.8110, 120.7620], "泰山": [36.2550, 117.1000], "曲阜": [35.5810, 116.9870],
+    "平遥": [37.1890, 112.1760], "五台山": [38.9800, 113.5900], "开封": [34.7970, 114.3070],
+    "登封": [34.4590, 113.0500], "神农架": [31.7450, 110.6760], "武当山": [32.4000, 111.0000],
+    "宜昌": [30.6920, 111.2860], "安顺": [25.9900, 105.6800], "荔波": [25.4120, 107.8860],
+    "西江千户苗寨": [26.4970, 108.1730], "梵净山": [27.9100, 108.7000], "镇远": [27.0500, 108.4300],
+    "乌镇": [30.7450, 120.4850], "西塘": [30.9450, 120.8900], "普陀山": [30.0100, 122.3900],
+    "千岛湖": [29.6000, 119.0200], "雁荡山": [28.3700, 121.0500], "武夷山": [27.7300, 117.6800],
+    "鼓浪屿": [24.4470, 118.0670], "平潭": [25.5000, 119.7900], "高雄": [22.6270, 120.3020],
+    "花莲": [23.9770, 121.6040], "垦丁": [21.9460, 120.7990], "日月潭": [23.8580, 120.9150],
+    "九份": [25.1100, 121.8440], "林芝": [29.6490, 94.3620], "日喀则": [29.2670, 88.8810],
+    // 境外热门目的地
+    "东京": [35.6762, 139.6503], "大阪": [34.6937, 135.5023], "京都": [35.0116, 135.7681],
+    "奈良": [34.6851, 135.8048], "北海道": [43.0618, 141.3545], "札幌": [43.0618, 141.3545],
+    "冲绳": [26.2124, 127.6809], "首尔": [37.5665, 126.9780], "济州岛": [33.4996, 126.5312],
+    "釜山": [35.1796, 129.0756], "曼谷": [13.7563, 100.5018], "清迈": [18.7883, 98.9853],
+    "普吉岛": [7.8804, 98.3923], "新加坡": [1.3521, 103.8198], "吉隆坡": [3.1390, 101.6869],
+    "巴厘岛": [-8.6705, 115.2126], "河内": [21.0278, 105.8342], "胡志明": [10.8231, 106.6297],
+    "暹粒": [13.3671, 103.8448], "马尔代夫": [4.1755, 73.5093], "迪拜": [25.2048, 55.2708],
+    "伊斯坦布尔": [41.0082, 28.9784], "莫斯科": [55.7558, 37.6173], "圣彼得堡": [59.9343, 30.3351],
+    "巴黎": [48.8566, 2.3522], "伦敦": [51.5074, -0.1278], "罗马": [41.9028, 12.4964],
+    "米兰": [45.4642, 9.1900], "威尼斯": [45.4408, 12.3155], "巴塞罗那": [41.3874, 2.1686],
+    "马德里": [40.4168, -3.7038], "阿姆斯特丹": [52.3676, 4.9041], "苏黎世": [47.3769, 8.5417],
+    "维也纳": [48.2082, 16.3738], "布拉格": [50.0755, 14.4378], "雅典": [37.9838, 23.7275],
+    "开罗": [30.0444, 31.2357], "雷克雅未克": [64.1466, -21.9426], "纽约": [40.7128, -74.0060],
+    "洛杉矶": [34.0522, -118.2437], "旧金山": [37.7749, -122.4194], "西雅图": [47.6062, -122.3321],
+    "拉斯维加斯": [36.1699, -115.1398], "温哥华": [49.2827, -123.1207], "多伦多": [43.6532, -79.3832],
+    "悉尼": [-33.8688, 151.2093], "墨尔本": [-37.8136, 144.9631], "奥克兰": [-36.8485, 174.7633]
+  };
+
   // 港澳台统一写成「中国香港 / 中国澳门 / 中国台北」
   const CITY_ALIAS = {
     "香港": "中国香港", "中国香港": "中国香港",
@@ -609,13 +728,20 @@
     return stripped;
   }
 
+  // 按名字长度从长到短匹配，避免「北海道」被「北海」抢先命中
+  let CITY_COORD_KEYS = null;
   function cityCoord(city) {
     const c = String(city || "").trim();
     if (!c) return null;
     if (CONCERT_CITIES[c]) return CONCERT_CITIES[c];
-    const keys = Object.keys(CONCERT_CITIES);
-    for (let i = 0; i < keys.length; i++) {
-      if (c.indexOf(keys[i]) >= 0) return CONCERT_CITIES[keys[i]];
+    if (TRAVEL_CITIES[c]) return TRAVEL_CITIES[c];
+    if (!CITY_COORD_KEYS) {
+      CITY_COORD_KEYS = Object.keys(CONCERT_CITIES).concat(Object.keys(TRAVEL_CITIES))
+        .sort((a, b) => b.length - a.length);
+    }
+    for (let i = 0; i < CITY_COORD_KEYS.length; i++) {
+      const k = CITY_COORD_KEYS[i];
+      if (c.indexOf(k) >= 0) return CONCERT_CITIES[k] || TRAVEL_CITIES[k];
     }
     return null;
   }
@@ -635,6 +761,27 @@
     return m[1] + "-" + String(m[2] || "00").padStart(2, "0") + "-" + String(m[3] || "00").padStart(2, "0");
   }
 
+  function cleanPlaceNote(n) {
+    n = String(n || "").trim();
+    return /^(待填|待补充?|待定|暂无|无|TBD|-)$/i.test(n) ? "" : n;
+  }
+
+  function placeHasLatLng(c) {
+    return c.lat !== "" && c.lat != null && c.lng !== "" && c.lng != null &&
+      isFinite(Number(c.lat)) && isFinite(Number(c.lng)) &&
+      Math.abs(Number(c.lat)) <= 90 && Math.abs(Number(c.lng)) <= 180;
+  }
+
+  function sortPlaceList(list) {
+    list.sort((a, b) => {
+      if (a.sort && b.sort) return b.sort.localeCompare(a.sort) || String(a.city).localeCompare(String(b.city));
+      if (a.sort) return -1;
+      if (b.sort) return 1;
+      return String(a.city).localeCompare(String(b.city));
+    });
+    return list;
+  }
+
   function getConcerts() {
     const raw = (typeof CONCERTS !== "undefined" && Array.isArray(CONCERTS)) ? CONCERTS : [];
     const list = [];
@@ -642,10 +789,7 @@
       if (!c) return;
       const city = normalizeCity(c.city);
       if (!city && !c.title && !c.venue) return;
-      const hasLatLng = c.lat !== "" && c.lat != null && c.lng !== "" && c.lng != null &&
-        isFinite(Number(c.lat)) && isFinite(Number(c.lng)) &&
-        Math.abs(Number(c.lat)) <= 90 && Math.abs(Number(c.lng)) <= 180;
-      const coord = hasLatLng ? [Number(c.lat), Number(c.lng)] : cityCoord(city);
+      const coord = placeHasLatLng(c) ? [Number(c.lat), Number(c.lng)] : cityCoord(city);
       const date = String(c.date || "").trim();
       list.push({
         id: String(c.id || ("concert-" + i)),
@@ -654,17 +798,34 @@
         city: city,
         venue: String(c.venue || "").trim(),
         title: String(c.title || "").trim(),
-        note: (function (n) { n = String(n || "").trim(); return /^(待填|待补充?|待定|暂无|无|TBD|-)$/i.test(n) ? "" : n; })(c.note),
+        note: cleanPlaceNote(c.note),
         coord: coord
       });
     });
-    list.sort((a, b) => {
-      if (a.sort && b.sort) return b.sort.localeCompare(a.sort) || String(a.city).localeCompare(String(b.city));
-      if (a.sort) return -1;
-      if (b.sort) return 1;
-      return String(a.city).localeCompare(String(b.city));
+    return sortPlaceList(list);
+  }
+
+  // 旅游记录：{ date, city, spot, note, lat?, lng? }，城市坐标自动取内置城市 / 旅游目的地表
+  function getTravels() {
+    const raw = (typeof TRAVELS !== "undefined" && Array.isArray(TRAVELS)) ? TRAVELS : [];
+    const list = [];
+    raw.forEach((c, i) => {
+      if (!c) return;
+      const city = normalizeCity(c.city);
+      if (!city && !c.spot && !c.note) return;
+      const coord = placeHasLatLng(c) ? [Number(c.lat), Number(c.lng)] : cityCoord(city);
+      const date = String(c.date || "").trim();
+      list.push({
+        id: String(c.id || ("travel-" + i)),
+        date: date,
+        sort: concertSortKey(date),
+        city: city,
+        spot: String(c.spot || "").trim(),
+        note: cleanPlaceNote(c.note),
+        coord: coord
+      });
     });
-    return list;
+    return sortPlaceList(list);
   }
 
   function groupConcertsByCity(list) {
@@ -729,41 +890,45 @@
     return tmapLoading;
   }
 
-  let concertMapCtx = null;
-  let pendingConcertCity = "";
+  // 一张地图一个上下文：演唱会（concert）和旅行（travel）各用各的，首页同时开两张地图也互不干扰
+  const mapCtxs = {};
+  const pendingMapCity = {};
 
   function cleanupConcertMap() {
-    if (!concertMapCtx) return;
-    const ctx = concertMapCtx;
-    concertMapCtx = null;
-    try { ctx.route && ctx.route.destroy && ctx.route.destroy(); } catch (e) {}
-    try { ctx.infoWindow && ctx.infoWindow.destroy && ctx.infoWindow.destroy(); } catch (e) {}
-    try { ctx.markers && ctx.markers.destroy && ctx.markers.destroy(); } catch (e) {}
-    try { ctx.map && ctx.map.destroy && ctx.map.destroy(); } catch (e) {}
+    Object.keys(mapCtxs).forEach((k) => {
+      const ctx = mapCtxs[k];
+      delete mapCtxs[k];
+      try { ctx.route && ctx.route.destroy && ctx.route.destroy(); } catch (e) {}
+      try { ctx.infoWindow && ctx.infoWindow.destroy && ctx.infoWindow.destroy(); } catch (e) {}
+      try { ctx.markers && ctx.markers.destroy && ctx.markers.destroy(); } catch (e) {}
+      try { ctx.map && ctx.map.destroy && ctx.map.destroy(); } catch (e) {}
+    });
+    Object.keys(pendingMapCity).forEach((k) => { delete pendingMapCity[k]; });
   }
 
-  function cityPopupHTML(item) {
+  function cityPopupHTML(item, kind) {
+    const travel = kind === "travel";
     const rows = item.items.map((c) => `<li>
         <span class="ci-date">${esc(concertDateText(c.date) || "日期未记")}</span>
-        <b>${esc(c.title || (c.venue ? c.venue + " 的现场" : "演唱会"))}</b>
-        ${c.venue ? `<em>${esc(c.venue)}</em>` : ""}
+        <b>${esc(travel ? (c.spot || c.city + " 旅行") : (c.title || (c.venue ? c.venue + " 的现场" : "演唱会")))}</b>
+        ${!travel && c.venue ? `<em>${esc(c.venue)}</em>` : ""}
         ${c.note ? `<p>${esc(c.note)}</p>` : ""}
       </li>`).join("");
     return `<div class="concert-popup">
-      <div class="concert-popup-head"><b>${esc(item.city)}</b><span>${item.items.length} 场</span></div>
+      <div class="concert-popup-head"><b>${esc(item.city)}</b><span>${item.items.length} ${travel ? "次" : "场"}</span></div>
       <ul>${rows}</ul>
     </div>`;
   }
 
-  function focusConcertCity(city) {
-    const ctx = concertMapCtx;
+  function focusMapCity(ctxKey, city) {
+    const ctx = mapCtxs[ctxKey];
     if (!ctx || !city) return false;
     const item = (ctx.cities || []).find((c) => c.city === city);
     if (!item || !item.coord) return false;
     try {
       const pos = new window.TMap.LatLng(item.coord[0], item.coord[1]);
       ctx.infoWindow.setPosition(pos);
-      ctx.infoWindow.setContent(cityPopupHTML(item));
+      ctx.infoWindow.setContent(cityPopupHTML(item, ctx.kind));
       ctx.infoWindow.open();
       ctx.map.setCenter(pos);
       ctx.map.setZoom(10);
@@ -789,6 +954,24 @@
     walkSpan: 2800,  // 按弧长比例增加的时长（ms）
     ripple: 900,     // 到站水波纹时长（ms）
     ease: function (t) { return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; }
+  };
+
+  // 轨迹配色：演唱会用珊瑚→玫红（tone-coral），旅行用青绿→靛蓝（tone-blue / tone-aqua）
+  const ROUTE_PALETTES = {
+    concert: {
+      guide: "rgba(168, 80, 58, 0.58)",
+      from: "#d96b43", mid: "#c75350", to: "#a84f66",
+      ring: "#c2503a", tail: "#d2603f",
+      glow: "214, 98, 64",
+      core: ["#f0905f", "#d15a45", "#a8435f"]
+    },
+    travel: {
+      guide: "rgba(37, 124, 139, 0.55)",
+      from: "#3fa7a8", mid: "#3b86b8", to: "#4a66a8",
+      ring: "#257c8b", tail: "#2f95a3",
+      glow: "47, 140, 170",
+      core: ["#8ad6d8", "#3f9ab8", "#4a66a8"]
+    }
   };
 
   function routeMercator(lat, lng) {
@@ -944,12 +1127,13 @@
     };
   }
 
-  // fitBounds 的留白：给图钉本身（高 38px）和轨迹状态条留出位置，窄屏时上方多留一点
+  // fitBounds 的留白：上方给图钉本身（高 38px）和轨迹状态条留位置，右侧给腾讯地图的指南针 / 缩放按钮留位置，
+  // 这样最东边的城市（比如东京）不会压在地图控件下面
   function concertFitPadding(isHome, mapEl) {
-    if (isHome) return { top: 40, bottom: 10, left: 14, right: 14 };
+    if (isHome) return { top: 40, bottom: 10, left: 14, right: 78 };
     const w = (mapEl && mapEl.clientWidth) || 674;
-    if (w < 480) return { top: 86, bottom: 46, left: 26, right: 56 };
-    return 56;
+    if (w < 480) return { top: 86, bottom: 46, left: 24, right: 84 };
+    return { top: 56, bottom: 52, left: 56, right: 88 };
   }
 
   // 自己算一遍 fitBounds 之后的 zoom（fitBounds 是带动画的，调用后马上读 getZoom 拿到的还是旧值）。
@@ -996,7 +1180,8 @@
       lastKey: "", away: false, destroyed: false
     };
 
-    const bar = opts.isHome ? null : document.getElementById("concertRouteBar");
+    const palette = ROUTE_PALETTES[opts.palette || "concert"] || ROUTE_PALETTES.concert;
+    const bar = opts.isHome ? null : document.getElementById(opts.barId || "concertRouteBar");
     const barText = bar ? bar.querySelector(".concert-route-text") : null;
     const btnToggle = bar ? bar.querySelector('[data-route="toggle"]') : null;
     const btnReplay = bar ? bar.querySelector('[data-route="replay"]') : null;
@@ -1086,7 +1271,7 @@
       ctx.strokeStyle = "rgba(255, 252, 247, 0.62)";
       ctx.lineWidth = 7;
       ctx.stroke();
-      ctx.strokeStyle = "rgba(168, 80, 58, 0.58)";
+      ctx.strokeStyle = palette.guide;
       ctx.lineWidth = 2.4;
       ctx.setLineDash([0.1, 9]);
       ctx.stroke();
@@ -1096,15 +1281,15 @@
         ctx.save();
         ctx.globalAlpha = fade;
 
-        // 2）已经走过的路线：白色衬底 + 从珊瑚到玫红的渐变实线
+        // 2）已经走过的路线：白色衬底 + 从起色到终色的渐变实线
         tracePart();
         ctx.strokeStyle = "rgba(255, 252, 247, 0.96)";
         ctx.lineWidth = 7.5;
         ctx.stroke();
         const grad = ctx.createLinearGradient(xy[0].x, xy[0].y, xy[n - 1].x, xy[n - 1].y);
-        grad.addColorStop(0, "#d96b43");
-        grad.addColorStop(0.5, "#c75350");
-        grad.addColorStop(1, "#a84f66");
+        grad.addColorStop(0, palette.from);
+        grad.addColorStop(0.5, palette.mid);
+        grad.addColorStop(1, palette.to);
         ctx.strokeStyle = grad;
         ctx.lineWidth = 3.8;
         ctx.stroke();
@@ -1123,7 +1308,7 @@
           const q = locateRoutePx(cum, xy, sHead - d);
           const k = 1 - d / 64;
           ctx.globalAlpha = fade * 0.34 * k * k;
-          ctx.fillStyle = "#d2603f";
+          ctx.fillStyle = palette.tail;
           ctx.beginPath();
           ctx.arc(q.x, q.y, 1 + 4.5 * k, 0, Math.PI * 2);
           ctx.fill();
@@ -1136,7 +1321,7 @@
           const er = 1 - Math.pow(1 - r.e, 3);
           ctx.save();
           ctx.globalAlpha = fade * (1 - r.e) * 0.6;
-          ctx.strokeStyle = "#c2503a";
+          ctx.strokeStyle = palette.ring;
           ctx.lineWidth = 2.2;
           ctx.beginPath();
           ctx.arc(sp.x, sp.y, 7 + 30 * er, 0, Math.PI * 2);
@@ -1149,7 +1334,7 @@
           if (p + 1e-4 < geom.stopFrac[i]) continue;
           const sp = locateRoutePx(cum, xy, geom.stopFrac[i] * totalPx);
           ctx.fillStyle = "#fffdf9";
-          ctx.strokeStyle = "#c2503a";
+          ctx.strokeStyle = palette.ring;
           ctx.lineWidth = 2.4;
           ctx.beginPath();
           ctx.arc(sp.x, sp.y, 4.6, 0, Math.PI * 2);
@@ -1165,9 +1350,9 @@
         ctx.save();
         ctx.globalAlpha = fade;
         const glow = ctx.createRadialGradient(hx, hy, 0, hx, hy, 26);
-        glow.addColorStop(0, "rgba(214, 98, 64, 0.42)");
-        glow.addColorStop(0.5, "rgba(214, 98, 64, 0.14)");
-        glow.addColorStop(1, "rgba(214, 98, 64, 0)");
+        glow.addColorStop(0, "rgba(" + palette.glow + ", 0.42)");
+        glow.addColorStop(0.5, "rgba(" + palette.glow + ", 0.14)");
+        glow.addColorStop(1, "rgba(" + palette.glow + ", 0)");
         ctx.fillStyle = glow;
         ctx.beginPath();
         ctx.arc(hx, hy, 26, 0, Math.PI * 2);
@@ -1175,7 +1360,7 @@
 
         const ph = (T % 1500) / 1500;
         ctx.globalAlpha = fade * (1 - ph) * 0.5;
-        ctx.strokeStyle = "#c2503a";
+        ctx.strokeStyle = palette.ring;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(hx, hy, 9 + 15 * ph, 0, Math.PI * 2);
@@ -1194,9 +1379,9 @@
         ctx.shadowOffsetY = 0;
 
         const core = ctx.createRadialGradient(hx - 1.6, hy - 1.8, 0.4, hx, hy, 5.4);
-        core.addColorStop(0, "#f0905f");
-        core.addColorStop(0.6, "#d15a45");
-        core.addColorStop(1, "#a8435f");
+        core.addColorStop(0, palette.core[0]);
+        core.addColorStop(0.6, palette.core[1]);
+        core.addColorStop(1, palette.core[2]);
         ctx.fillStyle = core;
         ctx.beginPath();
         ctx.arc(hx, hy, 5.1, 0, Math.PI * 2);
@@ -1280,6 +1465,7 @@
 
   function initConcertMap(key, cities, opts) {
     opts = opts || {};
+    const ctxKey = opts.ctxKey || "concert";
     const mapEl = document.getElementById(opts.mapId || "concertMap");
     const statusEl = document.getElementById(opts.statusId || "concertMapStatus");
     const failNote = opts.failNote || "下面的城市列表与场次时间线照常可用。";
@@ -1311,11 +1497,12 @@
         offset: { x: 0, y: -36 }
       });
       infoWindow.close();
-      concertMapCtx = { map: map, markers: markers, infoWindow: infoWindow, cities: cities, root: opts.root || app, route: null };
+      const ctx = { kind: ctxKey, map: map, markers: markers, infoWindow: infoWindow, cities: cities, root: opts.root || app, route: null };
+      mapCtxs[ctxKey] = ctx;
       if (markers && markers.on) {
         markers.on("click", (evt) => {
           const city = evt && evt.geometry && evt.geometry.properties && evt.geometry.properties.city;
-          if (city) focusConcertCity(city);
+          if (city) focusMapCity(ctxKey, city);
         });
       }
       if (cities.length > 1 && TMap.LatLngBounds) {
@@ -1326,21 +1513,22 @@
         } catch (e) {}
       }
       try {
-        concertMapCtx.route = initConcertRoute(map, mapEl, cities, {
+        ctx.route = initConcertRoute(map, mapEl, cities, {
           isHome: !!opts.isHome,
+          palette: opts.palette || "concert",
+          barId: opts.barId || "concertRouteBar",
           onUnfocus: function () {
             try { infoWindow.close(); } catch (e) {}
             try {
-              const root = (concertMapCtx && concertMapCtx.root) || app;
-              root.querySelectorAll(".concert-city-chip.active").forEach((b) => b.classList.remove("active"));
+              (ctx.root || app).querySelectorAll(".concert-city-chip.active").forEach((b) => b.classList.remove("active"));
             } catch (e) {}
           }
         });
       } catch (e) {}
-      if (pendingConcertCity && !opts.isHome) {
-        const want = pendingConcertCity;
-        pendingConcertCity = "";
-        focusConcertCity(want);
+      if (pendingMapCity[ctxKey] && !opts.isHome) {
+        const want = pendingMapCity[ctxKey];
+        delete pendingMapCity[ctxKey];
+        focusMapCity(ctxKey, want);
       }
       return true;
     }).catch((err) => {
@@ -1355,7 +1543,6 @@
 
   function concerts() {
     cleanupConcertMap();
-    pendingConcertCity = "";
     const list = getConcerts();
     if (!list.length) {
       app.innerHTML = `<div class="page-head"><div class="page-kicker">LIVE / MAP</div><h1 class="page-title">看过的演唱会</h1><p class="page-desc">去过的城市、听过的现场，一个一个点亮在地图上。</p></div>
@@ -1447,8 +1634,8 @@
     app.querySelectorAll("[data-city]").forEach((b) => {
       b.addEventListener("click", () => {
         const city = b.dataset.city;
-        if (!focusConcertCity(city)) {
-          pendingConcertCity = city;
+        if (!focusMapCity("concert", city)) {
+          pendingMapCity.concert = city;
           app.querySelectorAll(".concert-city-chip").forEach((x) => x.classList.toggle("active", x.dataset.city === city));
         }
       });
@@ -1462,7 +1649,126 @@
       }
       return;
     }
-    initConcertMap(key, cities);
+    initConcertMap(key, cities, { ctxKey: "concert", palette: "concert" });
+  }
+
+  /* ---------------- 去过的地方 · 旅游足迹地图 #/travels ---------------- */
+
+  function travels() {
+    cleanupConcertMap();
+    const list = getTravels();
+    if (!list.length) {
+      app.innerHTML = `<div class="page-head"><div class="page-kicker">TRAVEL / MAP</div><h1 class="page-title">去过的地方</h1><p class="page-desc">去过的城市、走过的路，一个一个连成旅行轨迹。</p></div>
+        <div class="card concert-empty">
+          <b>地图还空着</b>
+          <p>还没有记录去过的地方。打开 <a href="#/admin">写作后台 → 设置 → 旅游地图</a>，一行填一处（日期 | 城市 | 景点 / 行程 | 备注），保存后城市就会自动在地图上点亮，并按第一次去的先后连成一条旅行轨迹。</p>
+        </div>`;
+      return;
+    }
+    const cities = groupConcertsByCity(list);
+    const unmapped = list.filter((c) => !c.coord || !c.city);
+    const countByCity = {};
+    list.forEach((c) => { if (c.city) countByCity[c.city] = (countByCity[c.city] || 0) + 1; });
+    const cityNames = Object.keys(countByCity);
+    let topCity = "", topCount = 0;
+    cityNames.forEach((n) => { if (countByCity[n] > topCount) { topCount = countByCity[n]; topCity = n; } });
+    const dated = list.filter((c) => c.sort);
+    const latest = dated.length ? dated[0].date : "";
+    const first = dated.length ? dated[dated.length - 1].date : "";
+
+    const years = [];
+    const byYear = {};
+    list.forEach((c) => {
+      const y = c.sort ? c.sort.slice(0, 4) : "未标日期";
+      if (!byYear[y]) { byYear[y] = []; years.push(y); }
+      byYear[y].push(c);
+    });
+
+    const timelineHTML = years.map((y) => `
+      <div class="group-title">${esc(y)}<span>${byYear[y].length} 次</span></div>
+      <div class="card list-card tone-blue concert-list">
+        ${byYear[y].map((c) => {
+          const clickable = !!(c.coord && c.city);
+          return `<button type="button" class="concert-row${clickable ? "" : " no-coord"}"${clickable ? ` data-city="${esc(c.city)}"` : " disabled"}>
+            <span class="concert-date">${esc(concertDateText(c.date) || "—")}</span>
+            <span class="concert-main">
+              <b>${esc(c.spot || (c.city ? c.city + " 旅行" : "旅行记录"))}</b>
+              <em>${esc(c.city || "地点待补充")}</em>
+              ${c.note ? `<span class="concert-note">${esc(c.note)}</span>` : ""}
+            </span>
+          </button>`;
+        }).join("")}
+      </div>`).join("");
+
+    const unmappedNames = [];
+    unmapped.forEach((c) => { const n = c.city || "未填城市"; if (unmappedNames.indexOf(n) < 0) unmappedNames.push(n); });
+
+    app.innerHTML = `<div class="page-head"><div class="page-kicker">TRAVEL / MAP</div><h1 class="page-title">去过的地方</h1><p class="page-desc">去过的城市、走过的路，按第一次去的先后连成一条旅行轨迹。点图钉或下面的行程看详情。</p></div>
+      <div class="concert-layout">
+        <section class="card concert-map-card">
+          <div class="concert-map-head">
+            <div class="concert-map-title"><b>旅行足迹</b><span>${cities.length} 个城市 · ${list.length} 次旅行${unmapped.length ? ` · ${unmapped.length} 处待定位` : ""}</span></div>
+            <span class="concert-map-legend">点击图钉看详情</span>
+          </div>
+          <div class="concert-map-wrap">
+            <div id="travelMap" class="concert-map" hidden></div>
+            <div id="travelRouteBar" class="concert-route-bar" hidden data-mode="walking" style="--route-accent:#257c8b">
+              <span class="concert-route-live" aria-hidden="true"></span>
+              <span class="concert-route-text">旅行轨迹</span>
+              <button type="button" class="concert-route-btn" data-route="toggle" aria-label="暂停行走" title="暂停行走">
+                <svg class="icon-pause" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1.3"/><rect x="14" y="5" width="4" height="14" rx="1.3"/></svg>
+                <svg class="icon-play" viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden="true"><path d="M8 5.4v13.2a1 1 0 0 0 1.52.85l10.6-6.6a1 1 0 0 0 0-1.7L9.52 4.55A1 1 0 0 0 8 5.4z"/></svg>
+              </button>
+              <button type="button" class="concert-route-btn" data-route="replay" aria-label="重播足迹" title="重播足迹（回到全程）">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4.2 4.6v4.2h4.2"/></svg>
+              </button>
+            </div>
+            <div id="travelMapStatus" class="concert-map-status"><div>正在加载地图…</div></div>
+          </div>
+          ${unmapped.length ? `<div class="concert-map-note">${esc(unmappedNames.join("、"))} 还没有坐标，暂时没标到地图上：可在后台把城市改成内置城市名，或在数据里补上 lat / lng。</div>` : ""}
+        </section>
+        <aside class="col concert-side">
+          <section class="card tone-blue">
+            <div class="stat-head">旅行记录</div>
+            <div class="stat-row"><span>旅行次数</span><b>${list.length}</b></div>
+            <div class="stat-row"><span>去过的城市</span><b>${cityNames.length}</b></div>
+            ${latest ? `<div class="stat-row"><span>最近一次</span><b>${esc(concertDateText(latest))}</b></div>` : ""}
+            ${first && first !== latest ? `<div class="stat-row"><span>最早一次</span><b>${esc(concertDateText(first))}</b></div>` : ""}
+            ${topCity ? `<div class="stat-row"><span>最常去</span><b>${esc(topCity)}${topCount > 1 ? " · " + topCount + " 次" : ""}</b></div>` : ""}
+          </section>
+          <section class="card tone-aqua concert-city-card">
+            <div class="stat-head">去过的城市</div>
+            <div class="concert-city-chips">${cities.map((c) => `<button type="button" class="concert-city-chip" data-city="${esc(c.city)}">${esc(c.city)}<span>${c.items.length}</span></button>`).join("") || `<span class="admin-hint">还没有可以在地图上定位的城市</span>`}</div>
+          </section>
+        </aside>
+      </div>
+      <div class="concert-timeline">${timelineHTML}</div>`;
+
+    app.querySelectorAll("[data-city]").forEach((b) => {
+      b.addEventListener("click", () => {
+        const city = b.dataset.city;
+        if (!focusMapCity("travel", city)) {
+          pendingMapCity.travel = city;
+          app.querySelectorAll(".concert-city-chip").forEach((x) => x.classList.toggle("active", x.dataset.city === city));
+        }
+      });
+    });
+
+    const key = getMapKey();
+    const statusEl = document.getElementById("travelMapStatus");
+    if (!key) {
+      if (statusEl) {
+        statusEl.innerHTML = `<div>地图还没有配置密钥：打开 <a href="#/admin">写作后台 → 设置 → 旅游地图</a>，填入自己在 <a href="https://lbs.qq.com/" target="_blank" rel="noopener">腾讯位置服务平台（lbs.qq.com）</a> 申请的 Web 端 Key（JavaScript API GL），这里就会显示地图；城市列表和行程时间线不受影响。</div>`;
+      }
+      return;
+    }
+    initConcertMap(key, cities, {
+      ctxKey: "travel",
+      palette: "travel",
+      mapId: "travelMap",
+      statusId: "travelMapStatus",
+      barId: "travelRouteBar"
+    });
   }
 
   function archive() {
@@ -1528,6 +1834,7 @@
     else if (hash === "archive") { archive(); setActive("archive"); }
     else if (hash === "notes") { notes(); setActive("notes"); }
     else if (hash === "concerts") { concerts(); setActive("concerts"); }
+    else if (hash === "travels") { travels(); setActive("travels"); }
     else if (hash === "about") { about(); setActive("about"); }
     else if (hash === "admin" && window.AdminView) { window.AdminView(app); setActive(""); }
     else if (hash.startsWith("post/")) { post(hash.slice(5)); setActive("home"); }

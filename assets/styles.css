@@ -288,8 +288,8 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 .concert-route-bar[hidden] { display: none; }
 .concert-route-bar[data-mode="away"] { cursor: pointer; }
 .concert-route-bar[data-mode="away"]:hover { border-color: rgba(168, 80, 58, 0.35); }
-.concert-route-live { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #c2503a; }
-.concert-route-live::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid #c2503a; opacity: 0; animation: routePing 1.8s ease-out infinite; }
+.concert-route-live { position: relative; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--route-accent, #c2503a); }
+.concert-route-live::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1.5px solid var(--route-accent, #c2503a); opacity: 0; animation: routePing 1.8s ease-out infinite; }
 .concert-route-bar[data-mode="paused"] .concert-route-live,
 .concert-route-bar[data-mode="away"] .concert-route-live { background: #b3a89c; }
 .concert-route-bar[data-mode="paused"] .concert-route-live::after,
@@ -297,8 +297,8 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 @keyframes routePing { 0% { transform: scale(.6); opacity: .75; } 100% { transform: scale(1.9); opacity: 0; } }
 .concert-route-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: .01em; }
 .concert-route-btn { flex: none; display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: #5a5047; cursor: pointer; transition: background .2s, color .2s; }
-.concert-route-btn:hover { background: rgba(41, 38, 34, 0.08); color: #a8503a; }
-.concert-route-btn:focus-visible { outline: 2px solid #a8503a; outline-offset: 1px; }
+.concert-route-btn:hover { background: rgba(41, 38, 34, 0.08); color: var(--route-accent, #a8503a); }
+.concert-route-btn:focus-visible { outline: 2px solid var(--route-accent, #a8503a); outline-offset: 1px; }
 .concert-route-btn[hidden] { display: none; }
 .concert-route-btn .icon-play { display: none; }
 .concert-route-btn.is-play .icon-pause { display: none; }
