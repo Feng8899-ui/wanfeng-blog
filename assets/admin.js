@@ -49,33 +49,88 @@
   }
 
   /* 演唱会文本 <-> 数组：每行「日期 | 城市 | 场馆 | 演出 | 备注（| 纬度,经度）」，日期可省略 */
-  const CONCERT_DATE_RES = [
-    /^\d{4}$/,
-    /^\d{4}\d{2}\d{2}$/,
-    /^\d{4}\s*[-./]\s*\d{1,2}$/,
-    /^\d{4}\s*[-./]\s*\d{1,2}\s*[-./]\s*\d{1,2}$/,
-    /^\d{4}\s*年$/,
-    /^\d{4}\s*年\s*\d{1,2}\s*月$/,
-    /^\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日?$/
-  ];
-
-  function isConcertDate(raw) {
+  // 单个日期：2025 / 2025-06 / 2025-06-21 / 2025.6.21 / 2025/6/21 / 2025年6月21日 / 20250621
+  function parseConcertDay(raw) {
     const s = String(raw || "").trim();
-    return CONCERT_DATE_RES.some((re) => re.test(s));
+    let m = s.match(/^(\d{4})\s*[-./年]\s*(\d{1,2})\s*[-./月]\s*(\d{1,2})\s*日?$/);
+    if (m) return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+    m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
+    if (m) return { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) };
+    m = s.match(/^(\d{4})\s*[-./年]\s*(\d{1,2})\s*月?$/);
+    if (m) return { y: Number(m[1]), m: Number(m[2]), d: 0 };
+    m = s.match(/^(\d{4})\s*年?$/);
+    if (m) return { y: Number(m[1]), m: 0, d: 0 };
+    return null;
   }
 
+  function concertDayText(p) {
+    if (!p) return "";
+    const pad = (n) => String(n).padStart(2, "0");
+    if (p.d) return p.y + "-" + pad(p.m) + "-" + pad(p.d);
+    if (p.m) return p.y + "-" + pad(p.m);
+    return String(p.y);
+  }
+
+  // 统一日期写法，支持区间与多天：
+  // 2025-06-21/22、2025-05-23/24/25、2025-06-21~23、2025-12-26~2026-01-13、2025年6月21日 至 7月5日
   function normConcertDate(raw) {
-    const s = String(raw || "").trim();
+    const s = String(raw || "").trim()
+      .replace(/／/g, "/").replace(/～/g, "~").replace(/[．]/g, ".")
+      .replace(/[—–]/g, "~").replace(/[－]/g, "-");
     if (!s) return "";
-    let m = s.match(/^(\d{4})\s*[-./年]\s*(\d{1,2})\s*[-./月]\s*(\d{1,2})\s*日?$/);
-    if (m) return m[1] + "-" + String(m[2]).padStart(2, "0") + "-" + String(m[3]).padStart(2, "0");
-    m = s.match(/^(\d{4})(\d{2})(\d{2})$/);
-    if (m) return m[1] + "-" + m[2] + "-" + m[3];
-    m = s.match(/^(\d{4})\s*[-./年]?\s*(\d{1,2})\s*月?$/);
-    if (m) return m[1] + "-" + String(m[2]).padStart(2, "0");
-    m = s.match(/^(\d{4})$/);
-    if (m) return m[1];
+    const single = parseConcertDay(s);
+    if (single) return concertDayText(single);
+    // 用短横线写的区间：2025-06-21-22、2025.6.21-7.5
+    const dashRange = s.match(/^(\d{4}\s*[-./年]\s*\d{1,2}\s*[-./月]\s*\d{1,2}\s*日?)\s*-\s*(\d{1,2}|\d{4}\s*[-./年]\s*\d{1,2}\s*[-./月]\s*\d{1,2}\s*日?)$/);
+    if (dashRange) {
+      const a = parseConcertDay(dashRange[1]);
+      if (a) {
+        if (/^\d{1,2}\s*日?$/.test(dashRange[2])) return concertDayText(a) + "~" + String(parseInt(dashRange[2], 10)).padStart(2, "0");
+        const b = parseConcertDay(dashRange[2]);
+        if (b) return concertDayText(a) + "~" + concertDayText(b);
+      }
+    }
+    // 多天：2025-06-21/22/23、2025-05-23/24/25、2025-06-21/2025-06-22
+    const multi = s.match(/^(\d{4}\s*[-./年]\s*\d{1,2}\s*[-./月]\s*\d{1,2}\s*日?)\s*\/\s*(.+)$/);
+    if (multi) {
+      const start = parseConcertDay(multi[1]);
+      const tokens = multi[2].split(/\s*\/\s*/).map((t) => t.trim()).filter(Boolean);
+      if (start && tokens.length) {
+        const out = [concertDayText(start)];
+        let ok = true;
+        tokens.forEach((t) => {
+          if (/^\d{1,2}\s*日?$/.test(t)) {
+            out.push(String(parseInt(t, 10)).padStart(2, "0"));
+          } else if (/^\d{1,2}\s*[-./月]\s*\d{1,2}\s*日?$/.test(t)) {
+            const dm = t.match(/^(\d{1,2})\s*[-./月]\s*(\d{1,2})\s*日?$/);
+            out.push(String(Number(dm[1])).padStart(2, "0") + "-" + String(Number(dm[2])).padStart(2, "0"));
+          } else {
+            const p = parseConcertDay(t);
+            if (p) out.push(concertDayText(p)); else ok = false;
+          }
+        });
+        if (ok) return out.join("/");
+      }
+    }
+    // 区间：2025-12-26~2026-01-13、2025-06-21~23、2025-06-21 至 2025-06-23
+    const range = s.split(/\s*(?:~|至|到|→|\s-\s)\s*/).map((t) => t.trim()).filter(Boolean);
+    if (range.length === 2) {
+      const a = parseConcertDay(range[0]);
+      if (a) {
+        if (/^\d{1,2}\s*日?$/.test(range[1])) return concertDayText(a) + "~" + String(parseInt(range[1], 10)).padStart(2, "0");
+        const b = parseConcertDay(range[1]);
+        if (b) return concertDayText(a) + "~" + concertDayText(b);
+      }
+    }
     return s;
+  }
+
+  // 首列是不是日期（含区间/多天写法），用于判断第一格是日期还是城市
+  function isConcertDate(raw) {
+    const s = String(raw || "").trim();
+    if (!s) return false;
+    if (parseConcertDay(s)) return true;
+    return /^\d{4}\s*[-./年]\s*\d{1,2}/.test(s) || /^\d{4}\s*年/.test(s);
   }
 
   function hasCoord(c) {
@@ -921,7 +976,7 @@
         <textarea id="setPlaylist" rows="8" spellcheck="false" placeholder="晴天 - 周杰伦 - 4:29">${esc(playlistToText(state.data.playlist))}</textarea>
       </div>
 
-      <div class="admin-panel-head admin-settings-head"><b>演唱会地图</b><span class="admin-hint">一行一场，用 | 分隔；日期可省略，城市会自动在地图上点亮</span></div>
+      <div class="admin-panel-head admin-settings-head"><b>演唱会地图</b><span class="admin-hint">一行一场，用 | 分隔；日期可省略，也可写区间（2025-06-21/22、2025-12-26~2026-01-13），城市会自动在地图上点亮</span></div>
       <div class="field">
         <label for="setConcerts">看过的演唱会 <span class="field-tip">格式：日期 | 城市 | 场馆 | 演出 | 备注（备注可省略；最后可再加一格「纬度,经度」精确到场馆）</span></label>
         <textarea id="setConcerts" rows="6" spellcheck="false" placeholder="2024-05-18 | 上海 | 梅赛德斯-奔驰文化中心 | 周杰伦 嘉年华世界巡回演唱会 | 内场第三排">${esc(concertsToText(state.data.concerts))}</textarea>
