@@ -230,7 +230,7 @@
 
   if (typeof document === "undefined" || !document.body) return;
 
-  var DATA_NAMES = ["SITE", "TRACK", "PLAYLIST", "SKILLS", "POSTS", "NOTES", "TAGS", "CONCERTS"];
+  var DATA_NAMES = ["SITE", "TRACK", "PLAYLIST", "SKILLS", "POSTS", "NOTES", "TAGS", "CONCERTS", "TRAVELS"];
   var raw = "";
   var booted = false;
 
