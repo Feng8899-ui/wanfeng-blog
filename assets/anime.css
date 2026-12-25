@@ -1,0 +1,559 @@
+/* ============================================================
+   晚风小站 · 首页组件「漫画频道」皮肤
+   Neo-Brutalism + 日系动画配色（原创设计，不含任何既有动画角色形象）
+   只作用于 .home-grid，不影响文章页 / 归档 / 后台
+   ============================================================ */
+
+.home-grid {
+  /* ---- 漫画色板：高饱和，但底色留亮，保证深色字可读 ---- */
+  --ink: #16151a;
+  --stroke: 2.5px solid #16151a;
+  --shadow: 4px 4px 0 #16151a;
+  --shadow-lg: 7px 7px 0 #16151a;
+  --shadow-sm: 2px 2px 0 #16151a;
+
+  /* 底色（浅而亮） */
+  --c-pink: #ffc9de;
+  --c-blue: #a9d9ff;
+  --c-mint: #b8f2d4;
+  --c-lemon: #ffe66d;
+  --c-lilac: #d9ccff;
+  --c-coral: #ffc7b3;
+  --c-teal: #b3ebe6;
+  --c-apricot: #ffdcab;
+  --c-sage: #dff1b4;
+  --c-aqua: #bde8f7;
+
+  /* 强调色（饱和） */
+  --a-pink: #ff4d8d;
+  --a-blue: #1e9bff;
+  --a-mint: #12c48b;
+  --a-lemon: #f5b700;
+  --a-lilac: #8b5cf6;
+  --a-coral: #ff6b4a;
+  --a-teal: #0fb5ae;
+  --a-apricot: #ff9a3c;
+  --a-sage: #7cb518;
+
+  --radius-comic: 18px;
+  --display: "PingFang SC", "Microsoft YaHei", "Hiragino Sans GB", var(--sans);
+}
+
+/* ---------- 卡片底座：粗描边 + 硬阴影 + 弹入 ---------- */
+.home-grid .card {
+  position: relative;
+  background: var(--card-bg, var(--paper));
+  color: #16151a;
+  border: var(--stroke);
+  border-radius: var(--radius-comic);
+  box-shadow: var(--shadow);
+  transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s ease;
+  /* backwards：只在延迟期间套用起始帧，动画结束后释放 transform，否则会盖住 hover 位移 */
+  animation: wf-pop .55s cubic-bezier(.34, 1.56, .64, 1) backwards;
+}
+.home-grid .card:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: var(--shadow-lg);
+}
+
+/* 入场：逐个弹出 */
+.home-grid .col > *:nth-child(1) { animation-delay: .04s; }
+.home-grid .col > *:nth-child(2) { animation-delay: .12s; }
+.home-grid .col > *:nth-child(3) { animation-delay: .2s; }
+.home-grid .col > *:nth-child(4) { animation-delay: .28s; }
+
+@keyframes wf-pop {
+  0%   { opacity: 0; transform: translateY(16px) scale(.92); }
+  70%  { opacity: 1; transform: translateY(-3px) scale(1.02); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* 悬停时的扫光 */
+.home-grid .card::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 42%, rgba(255,255,255,.42) 50%, transparent 58%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  opacity: 0;
+  transition: opacity .2s;
+}
+.home-grid .card:hover::before {
+  opacity: 1;
+  animation: wf-shine .75s ease forwards;
+}
+@keyframes wf-shine {
+  to { background-position: -30% 0; }
+}
+
+/* ---------- 配色映射 ---------- */
+.home-grid .tone-pink    { --card-bg: var(--c-pink);    --accent: var(--a-pink); }
+.home-grid .tone-blue    { --card-bg: var(--c-blue);    --accent: var(--a-blue); }
+.home-grid .tone-mint    { --card-bg: var(--c-mint);    --accent: var(--a-mint); }
+.home-grid .tone-lemon   { --card-bg: var(--c-lemon);   --accent: var(--a-lemon); }
+.home-grid .tone-lilac   { --card-bg: var(--c-lilac);   --accent: var(--a-lilac); }
+.home-grid .tone-coral   { --card-bg: var(--c-coral);   --accent: var(--a-coral); }
+.home-grid .tone-teal    { --card-bg: var(--c-teal);    --accent: var(--a-teal); }
+.home-grid .tone-apricot { --card-bg: var(--c-apricot); --accent: var(--a-apricot); }
+.home-grid .tone-sage    { --card-bg: var(--c-sage);    --accent: var(--a-sage); }
+.home-grid .tone-aqua    { --card-bg: var(--c-aqua);    --accent: var(--a-blue); }
+
+/* paper 主题下不要原来那圈细描边 */
+html[data-theme="paper"] .home-grid .card,
+html[data-theme="paper"] .home-grid .searchbar { box-shadow: var(--shadow); }
+html[data-theme="paper"] .home-grid .card:hover { box-shadow: var(--shadow-lg); }
+
+/* ---------- 贴纸装饰：每张卡右上角一个浮动小符号 ---------- */
+.home-grid .card::after {
+  content: "";
+  position: absolute;
+  top: -13px;
+  right: -9px;
+  width: 30px;
+  height: 30px;
+  background-repeat: no-repeat;
+  background-size: contain;
+  pointer-events: none;
+  z-index: 3;
+  filter: drop-shadow(1.5px 1.5px 0 #16151a);
+  animation: wf-float 3.6s ease-in-out infinite;
+}
+@keyframes wf-float {
+  0%, 100% { transform: translateY(0) rotate(10deg); }
+  50%      { transform: translateY(-5px) rotate(-8deg); }
+}
+
+/* 爱心（资料卡） */
+.home-grid .tone-pink::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 21s-7.5-4.6-9.4-9.2C1.2 8.4 3 5 6.3 5c2 0 3.4 1 4.2 2.3h3C14.3 6 15.8 5 17.7 5c3.3 0 5.1 3.4 3.7 6.8C19.5 16.4 12 21 12 21z' fill='%23ff4d8d' stroke='%2316151a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* 音符（正在播放） */
+.home-grid .tone-blue::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M9 18V5.5l11-2V16' fill='none' stroke='%2316151a' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='6.2' cy='18' r='3' fill='%231e9bff' stroke='%2316151a' stroke-width='2'/%3E%3Ccircle cx='17.2' cy='16' r='3' fill='%231e9bff' stroke='%2316151a' stroke-width='2'/%3E%3C/svg%3E");
+  animation-duration: 2.4s;
+}
+/* 闪电（技术栈） */
+.home-grid .tone-mint::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M13.5 2 4.5 13.5h6l-1.5 8.5 9.5-12h-6z' fill='%23ffd426' stroke='%2316151a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* 放大镜（最近更新） */
+.home-grid .tone-lilac::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Ccircle cx='10.5' cy='10.5' r='6.5' fill='%23ffffff' stroke='%2316151a' stroke-width='2.4'/%3E%3Cpath d='M15.5 15.5 21 21' stroke='%2316151a' stroke-width='3.2' stroke-linecap='round'/%3E%3C/svg%3E");
+}
+/* 星星（演唱会） */
+.home-grid .tone-coral::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.9 6.2 6.8.8-5 4.6 1.4 6.7L12 17.4l-6.1 3.4 1.4-6.7-5-4.6 6.8-.8z' fill='%23ffd426' stroke='%2316151a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* 爪印（去过的地方） */
+.home-grid .tone-teal::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cellipse cx='12' cy='16' rx='5' ry='4.2' fill='%23ff7eb6' stroke='%2316151a' stroke-width='2'/%3E%3Ccircle cx='5.5' cy='10' r='2.2' fill='%23ff7eb6' stroke='%2316151a' stroke-width='1.8'/%3E%3Ccircle cx='9.6' cy='6.4' r='2.2' fill='%23ff7eb6' stroke='%2316151a' stroke-width='1.8'/%3E%3Ccircle cx='14.4' cy='6.4' r='2.2' fill='%23ff7eb6' stroke='%2316151a' stroke-width='1.8'/%3E%3Ccircle cx='18.5' cy='10' r='2.2' fill='%23ff7eb6' stroke='%2316151a' stroke-width='1.8'/%3E%3C/svg%3E");
+}
+/* 星星（日历） */
+.home-grid .tone-apricot::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l2.9 6.2 6.8.8-5 4.6 1.4 6.7L12 17.4l-6.1 3.4 1.4-6.7-5-4.6 6.8-.8z' fill='%23ffffff' stroke='%2316151a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* 四角星（站点信息统计） */
+.home-grid .tone-sage::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z' fill='%23ffd426' stroke='%2316151a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+/* 地图卡不要贴纸，避免挡住地图控件 */
+.home-grid .home-concert::after { display: none; }
+
+/* ---------- 标题：漫画字感 ---------- */
+.home-grid .card-title,
+.home-grid .stat-head,
+.home-grid .list-head h2,
+.home-grid .cal-head strong,
+.home-grid .home-concert-title b {
+  font-family: var(--display);
+  font-weight: 800;
+  letter-spacing: .08em;
+  color: #16151a;
+}
+.home-grid .card-title { font-size: 13px; }
+.home-grid .stat-head  { font-size: 13px; }
+.home-grid .list-head h2 { font-size: 14px; }
+
+/* 标题左边加一条小色块 */
+.home-grid .stat-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.home-grid .stat-head::before {
+  content: "";
+  width: 5px;
+  height: 14px;
+  border-radius: 3px;
+  background: var(--accent);
+  border: 1.5px solid #16151a;
+  flex: none;
+}
+
+/* ---------- 资料卡 ---------- */
+.home-grid .avatar {
+  width: 56px;
+  height: 56px;
+  border: var(--stroke);
+  box-shadow: var(--shadow-sm);
+  background: #fff;
+  transition: transform .3s cubic-bezier(.34, 1.56, .64, 1);
+}
+.home-grid .profile-head:hover .avatar {
+  transform: rotate(-8deg) scale(1.08);
+}
+.home-grid .profile-name {
+  font-family: var(--display);
+  font-weight: 800;
+  font-size: 19px;
+  letter-spacing: .04em;
+}
+.home-grid .profile-role {
+  color: #4a4650;
+  font-weight: 600;
+}
+.home-grid .role-dot {
+  background: #12c48b;
+  border: 1.5px solid #16151a;
+  animation: wf-pulse 1.8s ease-in-out infinite;
+}
+@keyframes wf-pulse {
+  0%, 100% { transform: scale(1); }
+  50%      { transform: scale(1.5); }
+}
+.home-grid .profile-rule {
+  height: 2.5px;
+  background: repeating-linear-gradient(90deg, #16151a 0 6px, transparent 6px 11px);
+  margin: 16px 0 14px;
+}
+.home-grid .socials a {
+  width: 32px;
+  height: 32px;
+  background: #fff;
+  border: 2px solid #16151a;
+  box-shadow: var(--shadow-sm);
+  color: #16151a;
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s, background .18s;
+}
+.home-grid .socials a:hover {
+  background: var(--accent);
+  color: #fff;
+  border-color: #16151a;
+  transform: translate(-1px, -2px) rotate(-6deg);
+  box-shadow: 3px 4px 0 #16151a;
+}
+
+/* ---------- 正在播放 ---------- */
+.home-grid .now-label { color: #16151a; font-weight: 800; }
+.home-grid .now-collection { color: #4a4650; }
+.home-grid .now-cover {
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: var(--stroke);
+  box-shadow: var(--shadow-sm);
+  background: #16151a;
+}
+.home-grid .now-cover svg { border-radius: 50%; }
+.home-grid .now-song { font-family: var(--display); font-weight: 800; font-size: 12px; }
+.home-grid .now-artist { color: #4a4650; font-weight: 600; }
+
+/* 播放中：封面像唱片一样转 */
+.home-grid .is-playing .now-cover {
+  animation: wf-spin 5s linear infinite;
+}
+@keyframes wf-spin { to { transform: rotate(360deg); } }
+
+.home-grid .progress {
+  height: 8px;
+  border-radius: 6px;
+  background: #fff;
+  border: 2px solid #16151a;
+  overflow: hidden;
+}
+.home-grid .progress i {
+  border-radius: 0;
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--accent) 0 6px,
+    color-mix(in srgb, var(--accent) 72%, #fff) 6px 12px
+  );
+  background-size: 17px 17px;
+}
+/* 条纹只在真正播放时流动，暂停时保持静止 */
+.home-grid .is-playing .progress i { animation: wf-stripe .7s linear infinite; }
+@keyframes wf-stripe { to { background-position: 17px 0; } }
+
+.home-grid .player-row { color: #4a4650; font-weight: 700; }
+.home-grid .player-btns button { color: #16151a; }
+.home-grid .player-btns button:hover { transform: scale(1.18); }
+.home-grid .play-btn {
+  width: 34px;
+  height: 34px;
+  background: var(--accent) !important;
+  color: #fff !important;
+  border: 2px solid #16151a !important;
+  box-shadow: var(--shadow-sm);
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s;
+}
+.home-grid .play-btn:hover {
+  transform: translate(-1px, -2px) scale(1.06);
+  box-shadow: 3px 4px 0 #16151a;
+}
+
+/* ---------- 技术栈 ---------- */
+.home-grid .skill-auto {
+  color: #16151a;
+  font-weight: 700;
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 999px;
+  padding: 4px 8px;
+}
+.home-grid .skill-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  border: 2px solid #16151a;
+  box-shadow: var(--shadow-sm);
+  font-weight: 800;
+}
+.home-grid .skill-item { color: #4a4650; font-weight: 600; }
+.home-grid .skill-item:hover .skill-icon {
+  transform: translateY(-4px) rotate(-8deg) scale(1.1);
+  box-shadow: 3px 5px 0 #16151a;
+}
+.home-grid .skill-foot { color: #4a4650; font-weight: 600; }
+
+/* ---------- 搜索条 ---------- */
+.home-grid .searchbar {
+  background: var(--card-bg);
+  color: #16151a;
+  border: var(--stroke);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+  height: 48px;
+  transition: transform .2s cubic-bezier(.34, 1.56, .64, 1), box-shadow .2s;
+  animation: wf-pop .55s cubic-bezier(.34, 1.56, .64, 1) backwards;
+}
+.home-grid .searchbar:hover {
+  transform: translate(-3px, -3px);
+  box-shadow: var(--shadow-lg);
+}
+.home-grid .searchbar svg { color: #16151a; }
+.home-grid .searchbar span:not(.kbd) { color: #4a4650; font-weight: 600; }
+.home-grid .kbd {
+  color: #16151a;
+  font-weight: 800;
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 5px;
+}
+
+/* ---------- 最近更新 ---------- */
+.home-grid .list-head { border-bottom: 2.5px solid #16151a; }
+.home-grid .list-head small { color: #4a4650; font-weight: 700; }
+.home-grid .post-row {
+  border-bottom: 2px dashed rgba(22, 21, 26, .22);
+  transition: padding-left .22s cubic-bezier(.34, 1.56, .64, 1), background .2s;
+}
+.home-grid .post-row:last-child { border-bottom: 0; }
+.home-grid .post-row:hover {
+  padding-left: 10px;
+  background: rgba(255, 255, 255, .5);
+}
+.home-grid .post-title { font-weight: 700; font-size: 13px; }
+.home-grid .post-row:hover .post-title { color: var(--accent); }
+.home-grid .post-date {
+  color: #16151a;
+  font-weight: 700;
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 6px;
+  padding: 3px 6px;
+}
+
+/* ---------- 日历 ---------- */
+.home-grid .cal-head span {
+  color: #16151a;
+  font-weight: 700;
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 999px;
+  padding: 4px 8px;
+}
+.home-grid .cal-grid .wd { color: #4a4650; font-weight: 800; }
+.home-grid .cal-grid .day { color: #16151a; font-weight: 600; }
+.home-grid .cal-grid .day.today {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+  border: 2px solid #16151a;
+  border-radius: 8px;
+  box-shadow: var(--shadow-sm);
+  animation: wf-bounce 1.6s ease-in-out infinite;
+}
+@keyframes wf-bounce {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+
+/* ---------- 统计 ---------- */
+.home-grid .stat-row {
+  color: #4a4650;
+  font-weight: 600;
+  border-bottom: 2px dashed rgba(22, 21, 26, .18);
+}
+.home-grid .stat-row:last-of-type { border-bottom: 0; }
+.home-grid .stat-row b {
+  color: #16151a;
+  font-weight: 800;
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 6px;
+  padding: 2px 7px;
+  min-width: 24px;
+  text-align: center;
+}
+.home-grid .stat-sub { color: #16151a; font-weight: 800; }
+
+/* 标签云 */
+.home-grid .tag-cloud button {
+  color: #16151a;
+  font-weight: 700;
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 999px;
+  padding: 5px 10px;
+  box-shadow: var(--shadow-sm);
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s, background .18s;
+}
+.home-grid .tag-cloud button:hover {
+  background: var(--accent);
+  color: #fff;
+  transform: translate(-1px, -2px) rotate(-3deg);
+  box-shadow: 3px 4px 0 #16151a;
+}
+
+/* ---------- 演唱会 / 旅行地图卡 ---------- */
+.home-grid .home-concert-head,
+.home-grid .home-concert-foot { color: #4a4650; }
+.home-grid .home-concert-title span { color: #4a4650; font-weight: 600; }
+.home-grid .home-concert-more,
+.home-grid .home-concert-link {
+  color: #16151a;
+  font-weight: 800;
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 999px;
+  padding: 4px 10px;
+  border-bottom-width: 1.5px;
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), box-shadow .18s, background .18s;
+}
+.home-grid .home-concert-more:hover,
+.home-grid .home-concert-link:hover {
+  background: var(--accent);
+  color: #fff;
+  transform: translate(-1px, -2px);
+  box-shadow: 3px 4px 0 #16151a;
+}
+.home-grid .home-concert-foot b { color: #16151a; font-weight: 800; }
+.home-grid .concert-map {
+  border: var(--stroke);
+  border-radius: 14px;
+  box-shadow: var(--shadow-sm);
+}
+.home-grid .concert-map-status {
+  border: 2.5px dashed #16151a;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, .55);
+  color: #4a4650;
+  font-weight: 600;
+}
+.home-grid .concert-map-status a,
+.home-grid .home-concert-tip a {
+  color: #16151a;
+  font-weight: 800;
+  border-bottom: 2px solid var(--accent);
+}
+.home-grid .home-concert-tip { color: #4a4650; }
+
+/* 地图左上角的状态条也要跟着描边 */
+.home-grid .concert-route-bar {
+  border: 2px solid #16151a;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: var(--shadow-sm);
+  color: #16151a;
+  font-weight: 700;
+}
+.home-grid .concert-route-btn { color: #16151a; }
+
+/* ---------- 星空资料卡：改成漫画画框 + 星星闪烁 ---------- */
+.home-grid .card-star {
+  --card-bg: #16151a;
+  background: var(--card-bg);
+  color: #fff;
+  padding: 12px;
+  border-radius: 20px;
+}
+.home-grid .card-star::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2l2.2 7.8L22 12l-7.8 2.2L12 22l-2.2-7.8L2 12l7.8-2.2z' fill='%23ffd426' stroke='%2316151a' stroke-width='2' stroke-linejoin='round'/%3E%3C/svg%3E");
+  filter: drop-shadow(0 0 0 #16151a);
+}
+.home-grid .card-star .star-frame {
+  border-radius: 12px;
+  border: 2px solid #16151a;
+  min-height: 214px;
+  background-position: center;
+}
+/* 闪星：盖一层会呼吸的光点 */
+.home-grid .card-star .star-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    radial-gradient(circle, #fff 0 1.2px, transparent 1.8px),
+    radial-gradient(circle, #ffe66d 0 1.4px, transparent 2px),
+    radial-gradient(circle, #fff 0 1px, transparent 1.6px);
+  background-size: 90px 90px, 130px 130px, 60px 60px;
+  background-position: 12px 20px, 55px 8px, 30px 62px;
+  animation: wf-twinkle 2.6s ease-in-out infinite alternate;
+}
+@keyframes wf-twinkle {
+  0%   { opacity: .25; }
+  100% { opacity: 1; }
+}
+.home-grid .card-star .stat-head { color: #fff; }
+.home-grid .card-star .stat-head::before { background: #ffd426; border-color: #fff; }
+.home-grid .card-star .stat-row {
+  color: rgba(255, 255, 255, .82);
+  border-bottom-color: rgba(255, 255, 255, .22);
+}
+.home-grid .card-star .stat-row b {
+  color: #16151a;
+  background: #ffd426;
+  border-color: #16151a;
+}
+
+/* ---------- 无障碍：系统开了「减少动态效果」就全部停掉 ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .home-grid .card,
+  .home-grid .searchbar,
+  .home-grid .card::after,
+  .home-grid .card::before,
+  .home-grid .role-dot,
+  .home-grid .progress i,
+  .home-grid .cal-grid .day.today,
+  .home-grid .is-playing .now-cover,
+  .home-grid .card-star .star-frame::after {
+    animation: none !important;
+  }
+  .home-grid .card:hover,
+  .home-grid .searchbar:hover { transform: none; }
+}

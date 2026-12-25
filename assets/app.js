@@ -615,8 +615,9 @@
       else audio.pause();
     });
     if (!audio) return;
-    audio.addEventListener("play", () => { playBtn.innerHTML = ICON_PAUSE; });
-    audio.addEventListener("pause", () => { playBtn.innerHTML = ICON_PLAY; });
+    const nowCard = playBtn.closest(".card");
+    audio.addEventListener("play", () => { playBtn.innerHTML = ICON_PAUSE; if (nowCard) nowCard.classList.add("is-playing"); });
+    audio.addEventListener("pause", () => { playBtn.innerHTML = ICON_PLAY; if (nowCard) nowCard.classList.remove("is-playing"); });
     audio.addEventListener("loadedmetadata", () => {
       if (isFinite(audio.duration) && audio.duration > 0) tot.textContent = mmss(audio.duration);
     });
