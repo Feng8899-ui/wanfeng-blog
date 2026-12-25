@@ -56,11 +56,15 @@
   box-shadow: var(--shadow-lg);
 }
 
-/* 入场：逐个弹出 */
+/* 入场：逐个弹出（左栏 5 张，中栏 3 组，右栏 1 张） */
 .home-grid .col > *:nth-child(1) { animation-delay: .04s; }
 .home-grid .col > *:nth-child(2) { animation-delay: .12s; }
 .home-grid .col > *:nth-child(3) { animation-delay: .2s; }
 .home-grid .col > *:nth-child(4) { animation-delay: .28s; }
+.home-grid .col > *:nth-child(5) { animation-delay: .36s; }
+/* 并排的两张地图卡：外层 .map-pair 不是卡片，自己不带动画，延迟加在里面的卡上 */
+.home-grid .map-pair > *:nth-child(1) { animation-delay: .28s; }
+.home-grid .map-pair > *:nth-child(2) { animation-delay: .36s; }
 
 @keyframes wf-pop {
   0%   { opacity: 0; transform: translateY(16px) scale(.92); }
