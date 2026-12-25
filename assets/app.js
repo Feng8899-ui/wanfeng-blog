@@ -525,10 +525,6 @@
           <div class="list-head"><h2>最近更新</h2><small>${POSTS.length} 篇文章</small></div>
           ${visible.map(postRow).join("")}
         </section>
-        <div class="map-pair">
-          ${homeConcertHTML()}
-          ${homeTravelHTML()}
-        </div>
       </section>
       <aside class="col col-right">
         <section class="card tone-sage">
@@ -540,6 +536,10 @@
           <div class="stat-sub">标签云</div>
           <div class="tag-cloud">${TAGS.map((t) => `<button data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
         </section>
+        <div class="map-pair">
+          ${homeConcertHTML()}
+          ${homeTravelHTML()}
+        </div>
       </aside>
     </div>`;
     document.getElementById("homeSearch").addEventListener("click", openSearch);

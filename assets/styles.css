@@ -543,7 +543,7 @@ html.has-bg .site-header { background: color-mix(in srgb, #101216 72%, transpare
 .admin-settings-head { margin-top: 22px; padding-top: 18px; border-top: 1px solid var(--ink-14); }
 .admin-hint-block { margin: 8px 0 0; }
 
-/* 首页两张地图卡并排（演唱会 + 旅行） */
+/* 首页两张地图卡（演唱会 + 旅行）：放在右栏「站点信息统计」下面 */
 .map-pair {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -551,11 +551,16 @@ html.has-bg .site-header { background: color-mix(in srgb, #101216 72%, transpare
   align-items: start;
 }
 .map-pair .home-concert-head { flex-wrap: wrap; gap: 4px 10px; }
+.map-pair .home-concert-foot { flex-wrap: wrap; gap: 4px 10px; }
 .map-pair .home-concert-map { height: 190px; }
+/* 右栏只有 260px：两张地图上下叠放，不并排 */
+.col-right .map-pair { grid-template-columns: minmax(0, 1fr); }
 
 @media (max-width: 1080px) {
   .home-grid { grid-template-columns: 240px minmax(0, 1fr); }
-  .col-right { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); }
+  /* 右栏这时横跨整行：统计卡和地图组各占一半，地图组内部恢复并排 */
+  .col-right { grid-column: 1 / -1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .col-right .map-pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .concert-layout { grid-template-columns: minmax(0, 1fr) 240px; }
   .nav-links { gap: 17px; }
 }
@@ -567,7 +572,7 @@ html.has-bg .site-header { background: color-mix(in srgb, #101216 72%, transpare
   .home-grid { grid-template-columns: minmax(0, 1fr); padding-top: 32px; }
   .col, .col-right { min-width: 0; }
   .col-right { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
-  .map-pair { grid-template-columns: minmax(0, 1fr); }
+  .col-right .map-pair { grid-template-columns: minmax(0, 1fr); }
   .page-head { padding-top: 36px; }
   .page-title { font-size: 24px; }
   .content-card { padding: 24px 20px; }
