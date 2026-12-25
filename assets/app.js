@@ -521,11 +521,13 @@
       </section>
       <aside class="col col-right">
         ${calendarHTML()}
-        <section class="card tone-aqua">
-          <div class="stat-head">站点文章统计</div>
-          <div class="stat-row"><span>已发布文章</span><b>${POSTS.length}</b></div>
-          <div class="stat-row"><span>随笔条数</span><b>${NOTES.length}</b></div>
-          <div class="stat-row"><span>标签数量</span><b>${TAGS.length}</b></div>
+        <section class="card card-star">
+          <div class="star-frame">
+            <div class="stat-head">站点文章统计</div>
+            <div class="stat-row"><span>已发布文章</span><b>${POSTS.length}</b></div>
+            <div class="stat-row"><span>随笔条数</span><b>${NOTES.length}</b></div>
+            <div class="stat-row"><span>标签数量</span><b>${TAGS.length}</b></div>
+          </div>
         </section>
         <section class="card tone-sage">
           <div class="stat-head">站点信息统计</div>

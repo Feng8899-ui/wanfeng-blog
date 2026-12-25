@@ -223,6 +223,39 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 .stat-row b { font-weight: 600; color: var(--ink); }
 .stat-sub { font: 500 9px/1 var(--sans); color: var(--ink-60); margin: 12px 0 8px; letter-spacing: .08em; }
 
+/* 星空资料卡：深色外框 + 内嵌圆角星空图，统计文字压在图上（仅首页右栏「站点文章统计」） */
+.card-star {
+  --card-bg: #1a1b1e;
+  background: var(--card-bg);
+  color: #f3f1ec;
+  padding: 14px;
+  border-radius: 20px;
+  box-shadow: 0 1px 0 rgba(255,255,255,.05) inset;
+}
+.card-star .star-frame {
+  position: relative;
+  isolation: isolate;
+  min-height: 236px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 18px 16px 16px;
+  border-radius: 13px;
+  overflow: hidden;
+  background: #0e0f11 url("images/starry.jpg") center / cover no-repeat;
+}
+.card-star .star-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(8,9,11,0) 0%, rgba(8,9,11,.18) 42%, rgba(8,9,11,.72) 78%, rgba(8,9,11,.88) 100%);
+}
+.card-star .stat-head { color: #fff; letter-spacing: .14em; margin-bottom: 12px; }
+.card-star .stat-row { color: rgba(243,241,236,.72); padding: 6px 0; }
+.card-star .stat-row b { color: #fff; }
+html[data-theme="paper"] .home-grid .card-star { box-shadow: 0 0 0 1px rgba(41, 38, 34, .07); }
+
 .tag-cloud { display: flex; flex-wrap: wrap; gap: 7px; }
 .tag-cloud button { border: 1px solid var(--ink-14); background: transparent; color: var(--ink-60); border-radius: 10px; padding: 5px 9px; font: 500 9px/1 var(--sans); cursor: pointer; transition: border-color .2s, color .2s; }
 .tag-cloud button:hover { border-color: var(--accent); color: var(--accent); }
