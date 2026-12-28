@@ -72,18 +72,18 @@
       document.body.append(star);setTimeout(()=>star.remove(),700);
     });
   }
-  const summary = p => (clean(p.excerpt)||clean(p.content.replace(/<(pre|table|figure)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<\/\w+>/g,' $&')).split(/\s*\|\s*/)[0]||p.category).replace(/^核心一句话[：:]\s*/,'').slice(0,100);
-  const isWork = p => /项目|作品|开源|工具|助手|倒计时|监控|桌宠|小程序|实战/.test(p.category+' '+p.title+' '+p.tags.join(' '));
+  const summary = p => ((clean(p.excerpt)!==p.title && clean(p.excerpt))||clean(p.content.replace(/<(pre|table|figure)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<\/\w+>/g,' $&')).split(/\s*\|\s*/)[0]||p.category).replace(/^核心一句话[：:]\s*/,'').slice(0,100);
+  const isWork = p => !/桌宠/.test(p.title) && /项目|作品|开源|工具|助手|倒计时|监控|小程序|实战/.test(p.category+' '+p.title+' '+p.tags.join(' '));
   function workCard(p,index){
     const tmp=document.createElement('template');tmp.innerHTML=p.content;
     const src=url($('img',tmp.content)?.getAttribute('src'));
-    const tech=unique([...p.tags,...(clean(p.content).match(/\b(?:Python|STM32\w*|ESP32\w*|JavaScript|TypeScript|FreeRTOS|LVGL|Vue|Electron|Rust|C\+\+|Qt)\b/gi)||[])]);
+    const tech=[...new Map([...p.tags,...(clean(p.content).match(/\b(?:Python|STM32\w*|ESP32\w*|JavaScript|TypeScript|FreeRTOS|LVGL|Vue|Electron|Rust|C\+\+|Qt)\b/gi)||[])].map(t=>[t.toLowerCase(),t])).values()];
     const links=unique([...(p.content.match(/https:\/\/[^\s<>"'，。；）\]]+/g)||[])].map(s=>s.replace(/[).,]+$/,'')));
     const git=links.find(s=>/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+/.test(s));
     const file=links.find(s=>/\.(zip|exe|apk|dmg|msi)$/i.test(s));
     const demo=p.content.match(/(?:演示|体验)[：:\s]+(https:\/\/[^\s<>"'，。]+)/)?.[1];
-    const status=clean(p.content).match(/(?:状态|进度)[：:]\s*([^，。； ]{1,10})/)?.[1]||'已记录';
-    return `<section class="j-work"><a href="${postLink(p)}"><div class="work-art">${src?`<img loading="lazy" src="${src}" alt="">`:`<span>${['⌛︎','✳','⌁','↗'][index%4]}</span>`}<small>PROJECT / ${String(index+1).padStart(2,'0')}</small></div>
+    const status=clean(p.content).match(/(?:状态|进度)[：:]\s*(开发中|已完成|已上线|维护中|已发布|已归档|测试中|暂停维护|规划中|持续更新)/)?.[1]||'项目手记';
+    return `<section class="j-work"><a href="${postLink(p)}"><div class="work-art">${src?`<img loading="lazy" src="${src}" alt="">`:`<span>${/倒计时/.test(p.title)?'⌛︎':/监控/.test(p.title)?'⌁':'✳'}</span>`}<small>PROJECT / ${String(index+1).padStart(2,'0')}</small></div>
       <div class="work-info"><small>${esc(p.date)}　·　${esc(status)}</small><h3>${esc(p.title)}</h3><p>${esc(summary(p))}</p><b>${esc(tech.slice(0,4).join(' · ')||p.category)}</b></div></a>
       <footer><a href="${postLink(p)}">查看详情 →</a>${git?external(url(git),'GitHub'):''}${file?external(url(file),'下载'):''}${demo?external(url(demo),'演示'):''}</footer></section>`;
   }
@@ -135,8 +135,12 @@
   }
   // 旧编辑器可能把表头、分隔线和各行保存成分段或连在一起的文本。
   function markdown(root){
-    for(const p of all('p',root)){
+    for(const p of all('p,h2,h3,h4',root)){
       if(!root.contains(p)||p.querySelector('img'))continue;
+      if(p.matches('p') && /^>\s/.test(p.textContent)){
+        const q=document.createElement('blockquote');q.textContent=p.textContent.slice(2);
+        q.style.cssText='margin:20px 0;padding:14px 18px;border-left:4px solid #9861ce;background:#eae2f4';p.replaceWith(q);continue;
+      }
       const text=p.textContent.trim();
       if(/^```/.test(text)){
         let raw=text, last=p;
@@ -154,7 +158,7 @@
       if(!/^\|.*\|$/s.test(text))continue;
       const chunks=[p];
       let n=p.nextElementSibling;
-      while(n?.matches('p') && /^\|.*\|$/s.test(n.textContent.trim())&&!n.querySelector('img')){
+      while(n?.matches('p,h2,h3,h4') && /^\|.*\|$/s.test(n.textContent.trim())&&!n.querySelector('img')){
         chunks.push(n);n=n.nextElementSibling;
       }
       const rows=chunks.map(c=>c.textContent.trim()).join('\n').split(/(?<=\|)\s+(?=\|)/)
