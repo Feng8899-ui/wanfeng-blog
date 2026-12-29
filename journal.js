@@ -24,7 +24,7 @@
   const insert = (el, text, where='beforeend') => el.insertAdjacentHTML(where,text);
   const settings = key => {try {return localStorage.getItem('journal.'+key)} catch {return null}};
   function save(key,val) {try{localStorage.setItem('journal.'+key,val)}catch{}}
-  let dispose = ()=>{}, initialized=false;
+  let dispose = ()=>{}, initialized=false, homePage=1;
   function appearance(){
     html.dataset.theme = settings('theme')==='paper'?'paper':'night';
     html.dataset.scene = settings('scene')||'photo';
@@ -122,13 +122,17 @@
       insert($('.home-concert-head',card),preview,'afterend');
     }
     const list=$('.col-mid .list-card');
-    const pick=POSTS.find(p=>/置顶|精选/.test(p.tags.join(' ')))||POSTS.find(p=>/学习路线|踩坑/.test(p.title))||POSTS[0];
-    if(pick)insert(list,`<a class="card j-feature" href="${postLink(pick)}"><small>✦　精选阅读　 /　${esc(pick.category)}</small><h2>${esc(pick.title)}</h2><p>${esc(summary(pick))}</p><b>阅读全文 ↗</b></a>`,'beforebegin');
-    all('.post-row',list).forEach((a,i)=>{
-      const p=POSTS[i];
-      if(p===pick && POSTS.length>1){a.remove();return}
-      insert(a,`<span class="j-summary">${esc(summary(p))}</span><small>${esc(unique([p.category,...p.tags]).slice(0,4).join('　·　'))}</small>`);
-    });
+    const pageSize=2,pages=Math.max(1,Math.ceil(POSTS.length/pageSize));
+    homePage=Math.min(Math.max(1,homePage),pages);
+    const row=p=>`<a class="post-row" href="${postLink(p)}"><span class="post-title">${esc(p.title)}</span><span class="post-date">${esc(String(p.date||'').replace(/-/g,'.'))}</span><span class="j-summary">${esc(summary(p))}</span><small>${esc(unique([p.category,...p.tags]).slice(0,4).join('　·　'))}</small></a>`;
+    function showPage(){
+      all('.post-row,.j-pager',list).forEach(n=>n.remove());
+      const rows=POSTS.slice((homePage-1)*pageSize,homePage*pageSize);
+      const pager=pages>1?`<nav class="j-pager" aria-label="文章分页"><button type="button" data-go="prev"${homePage<=1?' disabled':''}>← 上一页</button><span>第 ${homePage} / ${pages} 页</span><button type="button" data-go="next"${homePage>=pages?' disabled':''}>下一页 →</button></nav>`:'';
+      insert(list,rows.map(row).join('')+pager);
+      all('.j-pager button',list).forEach(b=>b.onclick=()=>{homePage+=b.dataset.go==='next'?1:-1;showPage()});
+    }
+    showPage();
     $('.list-head small',list).innerHTML=`<a href="#/archive">全部 ${POSTS.length} 篇 →</a>`;
     insert($('.col-mid'),`<div class="j-section"><h2>我的作品</h2><a href="#/works">作品墙 ↗</a></div>${works(2)}`);
     insert($('.col-right'),'<a class="card tone-lemon j-year" href="#/year">年度手记　↗</a>');
@@ -314,7 +318,7 @@
     for(const [sel,help] of [
       ['#setConcerts','旧备注默认不在页面显示。要公开回忆，请在备注里用中文分号分隔，例如 歌手：艺名；心情：开心；回忆：现场感想；难忘：安可；照片：https://…；视频：https://… 。照片可重复，媒体地址应允许公开访问。'],
       ['#noteText','添加友链请写「友链：站名 https://…」。添加本年目标请写「年度目标：…」。它们也会出现在随笔墙。'],
-      ['#fBody','标签「置顶」用于首页精选，「作品」收录到作品墙。作品正文支持「状态：开发中」「演示：https://…」和 GitHub、安装包链接。']
+      ['#fBody','首页「最近更新」每页显示 2 篇文章，其余在列表下方翻页查看。标签「作品」收录到作品墙。作品正文支持「状态：开发中」「演示：https://…」和 GitHub、安装包链接。']
     ]){
       const el=$(sel);if(!el||el.dataset.help)return;
       el.dataset.help='1';insert(el,`<div class="admin-hint">${esc(help)}</div>`,'afterend');

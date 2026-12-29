@@ -14,7 +14,7 @@ html[data-view=""] .app,.nav,.site-footer{max-width:var(--page)}
 .col{min-width:0;grid-template-columns:minmax(0,1fr);gap:20px}
 @media(min-width:1081px){.home-grid{grid-template-columns:clamp(248px,20vw,292px) minmax(0,1fr) clamp(248px,20vw,292px)}}
 .home-grid .profile-name{font-size:19px}
-.j-bio,.no-track,.j-stops,.j-feature b,.j-year{font:600 12px/1.8 var(--sans)}
+.j-bio,.no-track,.j-stops,.j-year{font:600 12px/1.8 var(--sans)}
 .j-bio{margin-top:16px}.j-bio a,.no-track{color:#484350}
 .no-track:not(:empty){display:block;text-align:center;margin-top:8px}
 #playBtn:disabled{background:#d7e4ee;opacity:.65;cursor:not-allowed;box-shadow:none}
@@ -22,11 +22,8 @@ html[data-view=""] .app,.nav,.site-footer{max-width:var(--page)}
 .j-stops span{background:#ffffff9c;border:1px solid;border-radius:20px;padding:2px 8px}
 .j-stops span:before{content:"● ";font-size:9px;color:#a24159}
 .home-grid .home-concert-foot>span{white-space:normal;line-height:1.65}
-.home-grid .j-feature{--card-bg:#fff5dc;display:block;padding:24px 27px;overflow:hidden;isolation:isolate}
-.home-grid .j-feature:after{content:"✦";font:180px/1 Georgia;position:absolute;inset:auto -9px -42px auto;color:#ffcd71;width:auto;height:auto;z-index:-1;transform:rotate(12deg);background:none;animation:none}
-.j-feature small,.j-feature b,.post-row small,.j-work small,.j-ticket small{font:700 11px/1.5 var(--sans);letter-spacing:.06em}
-.j-feature h2{font-size:clamp(19px,1.5vw,25px);margin:10px 0}
-.j-feature p,.j-summary,.work-info p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:#484350;font:400 14px/1.75 var(--sans);margin:0 0 12px}
+.post-row small,.j-work small,.j-ticket small{font:700 11px/1.5 var(--sans);letter-spacing:.06em}
+.j-summary,.work-info p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;color:#484350;font:400 14px/1.75 var(--sans);margin:0 0 12px}
 .home-grid .post-row{display:grid;grid-template-columns:1fr auto;gap:6px 16px;padding-block:16px}
 .home-grid .post-row .post-title{font-size:16px}
 .home-grid .post-row:hover .post-title{color:#4b238a}
@@ -34,6 +31,12 @@ html[data-view=""] .app,.nav,.site-footer{max-width:var(--page)}
 .home-grid .post-row small{color:#514374}
 .home-grid .list-head h2,.j-section h2{font:800 18px/1.4 var(--sans);margin:0}
 .home-grid .list-head small{font-size:12px}
+.j-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding-top:4px;font:700 12px/1 var(--sans)}
+.j-pager button{border:var(--line);border-radius:20px;background:#fff8ea;color:#17161c;padding:7px 13px;font:700 12px var(--sans);cursor:pointer;box-shadow:2px 2px 0 #17161c;transition:transform .15s,box-shadow .15s}
+.j-pager button:hover:not(:disabled){transform:translate(-2px,-2px);box-shadow:4px 4px 0 #17161c}
+.j-pager button:active:not(:disabled){transform:translate(1px,1px);box-shadow:none}
+.j-pager button:disabled{opacity:.38;cursor:not-allowed;box-shadow:none}
+.j-pager span{color:#3a3145;letter-spacing:.04em;white-space:nowrap}
 .j-section{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:13px}
 .col-mid .j-section{padding:12px 0 0}
 .j-works,.j-tickets{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:22px}
@@ -113,13 +116,12 @@ html[data-view=concerts] .concert-note,html[data-view=concerts] .concert-popup l
   .home-grid .post-date{justify-self:start;grid-row:1}
   .j-numbers{grid-template-columns:1fr 1fr}.j-numbers div{padding:10px}.j-numbers strong{font-size:19px}
   .j-reading article{padding:20px 16px}.j-reading .article-body{font-size:15px}
-  .j-feature h2{font-size:19px}.article-meta{gap:8px}
+  .article-meta{gap:8px}
+  .j-pager{padding-top:8px}.j-pager button{padding:6px 10px}
   .site-footer{flex-wrap:wrap;line-height:1.5}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.j-work,.j-ticket{transition:none}}
 
-.home-grid .j-feature p{max-width:85%}
-.home-grid .j-feature:after{opacity:.62;pointer-events:none}
 .home-grid .col-mid>.searchbar{margin-bottom:0}
 html[data-view=admin] #previewBox pre{overflow:auto}
 html[data-view=admin] #previewBox .tok1,html[data-view=admin] #previewBox .tok2,html[data-view=admin] #previewBox .tok3,html[data-view=admin] #previewBox .tok4{color:inherit}
