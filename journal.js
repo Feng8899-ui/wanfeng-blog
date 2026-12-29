@@ -122,7 +122,7 @@
       insert($('.home-concert-head',card),preview,'afterend');
     }
     const list=$('.col-mid .list-card');
-    const pageSize=2,pages=Math.max(1,Math.ceil(POSTS.length/pageSize));
+    const pageSize=6,pages=Math.max(1,Math.ceil(POSTS.length/pageSize));
     homePage=Math.min(Math.max(1,homePage),pages);
     const row=p=>`<a class="post-row" href="${postLink(p)}"><span class="post-title">${esc(p.title)}</span><span class="post-date">${esc(String(p.date||'').replace(/-/g,'.'))}</span><span class="j-summary">${esc(summary(p))}</span><small>${esc(unique([p.category,...p.tags]).slice(0,4).join('　·　'))}</small></a>`;
     function showPage(){
@@ -318,7 +318,7 @@
     for(const [sel,help] of [
       ['#setConcerts','旧备注默认不在页面显示。要公开回忆，请在备注里用中文分号分隔，例如 歌手：艺名；心情：开心；回忆：现场感想；难忘：安可；照片：https://…；视频：https://… 。照片可重复，媒体地址应允许公开访问。'],
       ['#noteText','添加友链请写「友链：站名 https://…」。添加本年目标请写「年度目标：…」。它们也会出现在随笔墙。'],
-      ['#fBody','首页「最近更新」每页显示 2 篇文章，其余在列表下方翻页查看。标签「作品」收录到作品墙。作品正文支持「状态：开发中」「演示：https://…」和 GitHub、安装包链接。']
+      ['#fBody','首页「最近更新」每页显示 6 篇文章，其余在列表下方翻页查看。标签「作品」收录到作品墙。作品正文支持「状态：开发中」「演示：https://…」和 GitHub、安装包链接。']
     ]){
       const el=$(sel);if(!el||el.dataset.help)return;
       el.dataset.help='1';insert(el,`<div class="admin-hint">${esc(help)}</div>`,'afterend');
