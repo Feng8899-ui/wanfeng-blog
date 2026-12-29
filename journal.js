@@ -65,6 +65,18 @@
     if(!NOTES.length) all('a[href="#/notes"]').forEach(a=>(a.closest('li')||a).hidden=true);
     insert($('#menuBtn'),'<button id="j-options" aria-label="外观设置" title="外观设置">◐</button>','beforebegin');
     $('#j-options').onclick=options;
+    const adminLink=$('.footer-link');
+    if(adminLink&&!$('#j-admin')){
+      const fab=document.createElement('a');
+      fab.id='j-admin';fab.className='j-admin';fab.href='#/admin';
+      fab.setAttribute('aria-label','写作后台');
+      fab.innerHTML='<span class="j-admin-ico" aria-hidden="true">✎</span><span class="j-admin-txt"><b>写作后台</b><small>WRITE · ADMIN</small></span><i class="j-admin-arrow" aria-hidden="true">↗</i>';
+      const syncAdmin=()=>{fab.hidden=adminLink.hidden||/^#\/admin/.test(location.hash)};
+      syncAdmin();
+      document.body.append(fab);
+      new MutationObserver(syncAdmin).observe(adminLink,{attributes:true,attributeFilter:['hidden']});
+      addEventListener('hashchange',syncAdmin);
+    }
     document.addEventListener('pointerdown',e=>{
       if(settings('spark')!=='on'||matchMedia('(prefers-reduced-motion: reduce)').matches||location.hash==='#/admin')return;
       const star=document.createElement('span');star.className='j-spark';star.textContent='✦';

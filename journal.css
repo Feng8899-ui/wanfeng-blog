@@ -125,3 +125,32 @@ html[data-view=concerts] .concert-note,html[data-view=concerts] .concert-popup l
 .home-grid .col-mid>.searchbar{margin-bottom:0}
 html[data-view=admin] #previewBox pre{overflow:auto}
 html[data-view=admin] #previewBox .tok1,html[data-view=admin] #previewBox .tok2,html[data-view=admin] #previewBox .tok3,html[data-view=admin] #previewBox .tok4{color:inherit}
+
+/* 写作后台入口：从页脚小链接升级为右下角悬浮渐变按钮（仍只在保存过令牌或访问 #/admin 时出现） */
+.site-footer .footer-link{display:none}
+.j-admin{position:fixed;right:24px;bottom:24px;z-index:80;display:flex;align-items:center;gap:10px;padding:9px 18px 9px 10px;border:2px solid #17161c;border-radius:999px;color:#17161c;text-decoration:none;background:linear-gradient(115deg,#ff8fd0,#ffd36e,#8ef0d2,#9fb8ff,#ff8fd0);background-size:300% 300%;box-shadow:4px 4px 0 #17161c,0 8px 28px rgba(255,143,208,.5);animation:j-admin-flow 6s linear infinite;overflow:hidden;isolation:isolate;transition:transform .18s,box-shadow .18s}
+.j-admin[hidden]{display:none}
+.j-admin::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(110deg,transparent 32%,#ffffffd9 50%,transparent 68%);transform:translateX(-130%);animation:j-admin-shine 3.8s ease-in-out infinite;pointer-events:none}
+.j-admin-ico{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#17161c;color:#ffe66d;font-size:17px;line-height:1;animation:j-admin-ring 2.4s ease-out infinite;transition:transform .25s}
+.j-admin-txt{display:grid;gap:2px;line-height:1.1;text-align:left}
+.j-admin-txt b{font:800 14px/1.15 var(--sans);letter-spacing:.08em}
+.j-admin-txt small{font:700 8px/1.2 var(--sans);letter-spacing:.2em;opacity:.72}
+.j-admin-arrow{font:700 16px/1 var(--sans);font-style:normal;transition:transform .2s}
+.j-admin:hover,.j-admin:focus-visible{transform:translate(-2px,-3px) rotate(-1.5deg);box-shadow:7px 8px 0 #17161c,0 14px 36px rgba(159,184,255,.65);outline:none}
+.j-admin:hover .j-admin-arrow,.j-admin:focus-visible .j-admin-arrow{transform:translate(3px,-3px)}
+.j-admin:hover .j-admin-ico,.j-admin:focus-visible .j-admin-ico{animation:none;transform:rotate(-16deg) scale(1.08)}
+.j-admin:active{transform:translate(2px,2px);box-shadow:2px 2px 0 #17161c}
+@keyframes j-admin-flow{to{background-position:300% 50%}}
+@keyframes j-admin-shine{0%,58%{transform:translateX(-130%)}86%,100%{transform:translateX(130%)}}
+@keyframes j-admin-ring{0%{box-shadow:0 0 0 0 #ffe66db8}70%,100%{box-shadow:0 0 0 11px #ffe66d00}}
+html[data-view=admin] .j-admin{display:none}
+@media(max-width:760px){
+  .j-admin{right:14px;bottom:14px;gap:8px;padding:7px 14px 7px 8px}
+  .j-admin-ico{width:29px;height:29px;font-size:14px}
+  .j-admin-txt b{font-size:12.5px}
+  .j-admin-txt small{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+  .j-admin,.j-admin-ico{animation:none}
+  .j-admin::before{display:none}
+}
