@@ -147,7 +147,7 @@
     showPage();
     $('.list-head small',list).innerHTML=`<a href="#/archive">全部 ${POSTS.length} 篇 →</a>`;
     insert($('.col-mid'),`<div class="j-section"><h2>我的作品</h2><a href="#/works">作品墙 ↗</a></div>${works(2)}`);
-    insert($('.col-right'),'<a class="card tone-lemon j-year" href="#/year">年度手记　↗</a>');
+    insert($('.col-left'),'<a class="card tone-lemon j-year" href="#/year">年度手记　↗</a>');
   }
   // 旧编辑器可能把表头、分隔线和各行保存成分段或连在一起的文本。
   function markdown(root){
