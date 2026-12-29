@@ -125,6 +125,9 @@ html[data-view=concerts] .concert-note,html[data-view=concerts] .concert-popup l
 .home-grid .col-mid>.searchbar{margin-bottom:0}
 html[data-view=admin] #previewBox pre{overflow:auto}
 html[data-view=admin] #previewBox .tok1,html[data-view=admin] #previewBox .tok2,html[data-view=admin] #previewBox .tok3,html[data-view=admin] #previewBox .tok4{color:inherit}
+.admin-tax-tools{margin:-4px 0 16px}
+.btn-tax{border:1.5px dashed #7c4fc0!important;background:#f3e8ff!important;color:#4b238a!important;font-weight:700}
+.btn-tax:hover{border-style:solid!important;background:#e7d5ff!important;color:#3d1a75!important}
 
 /* 写作后台入口：从页脚小链接升级为右下角悬浮渐变按钮（仍只在保存过令牌或访问 #/admin 时出现） */
 .site-footer .footer-link{display:none}

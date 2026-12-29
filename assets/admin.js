@@ -686,6 +686,217 @@
     return { text, title, excerpt, stats, titleFilled, excerptFilled };
   }
 
+  /* ---------------- 分类 / 标签自动生成：按标题、摘要、正文做本地规则匹配 ---------------- */
+
+  // 领域关键词（用于判断该用「技术 / 项目 / 影记 / 生活」哪一类）
+  const TAX_RULES = {
+    tech: /嵌入式|单片机|stm32|esp32|esp-idf|\bmcu\b|freertos|\brtos\b|lvgl|gui\s*guider|keil|cubemx|linux|ubuntu|debian|内核|驱动|固件|寄存器|中断|\bdma\b|\badc\b|\bpwm\b|\bi2c\b|\bspi\b|\buart\b|串口|波特率|usb|原理图|电路|pcb|焊接|示波器|逻辑分析仪|芯片|晶振|移植|编译|烧录|调试|代码|函数|指针|结构体|算法|数据结构|c语言|c\+\+|python|java|javascript|typescript|\bvue\b|\breact\b|node\.?js|\bqt\b|electron|html|css|小程序|全栈|前端|后端|服务器|数据库|接口|\bapi\b|http|tcp|udp|mqtt|socket|网络|代理|梯子|翻墙|科学上网|机场|节点|vpn|clash|karing|v2ray|订阅|vps|docker|nginx|github|\bgit\b|\bai\b|aigc|大模型|chatgpt|claude|deepseek|prompt|提示词|智能体|开源|程序|开发|工程|上位机|爬虫|脚本|命令行|终端|软件|插件|安装包/,
+    project: /我做了|做了个|做了一个|写了个|写了一个|开发了|搭建了|撸了|肝了|开源项目|项目地址|项目|作品|开源|实战|上线|部署|源码|安装包|演示|demo|重构|迭代|客户端|插件|桌宠|桌面宠物|助手|监控|倒计时|看板|面板|机器人|小程序|游戏/,
+    watch: /电影|影片|影院|院线|票房|导演|演技|镜头|台词|剧情|主角|配角|结局|反转|影评|观影|看片|片单|二刷|三刷|剧透|悬疑|推理|犯罪|刑侦|惊悚|恐怖|剧集|电视剧|追剧|美剧|日剧|韩剧|英剧|国产剧|网剧|综艺|真人秀|选秀|脱口秀|喜剧|纪录片|动漫|动画|番剧|豆瓣|第一季|第二季|第三季|大结局|首映|预告/,
+    life: /随笔|日记|碎碎念|生活|今天|昨天|前天|周末|心情|开心|难过|焦虑|放松|朋友|家人|爸妈|室友|同事|吃饭|午饭|晚饭|夜宵|奶茶|咖啡|散步|逛街|天气|下雨|下雪|晴天|秋天|冬天|春天|夏天|旅行|旅游|攻略|出发|行程|演唱会|现场|门票|抢票|巡演|音乐节|歌单|回忆|小时候|生日|节日|失眠|梦里/
+  };
+  const TAX_PROJECT_TITLE = /桌宠|桌面宠物|助手|监控|倒计时|平台|小程序|客户端|插件|看板|面板|机器人|游戏/;
+  const TAX_NOTE_STYLE = /笔记|学习|教程|入门|指南|解析|详解|原理|复盘|踩坑|避坑|总结|梳理|路线|清单|方法论|整理|概念|区别|对比|面试|八股|基础|分类|职责|技术栈|全景|手记|记录|实践|排错|排查/;
+  const TAX_ESSAY_STYLE = /随笔|感想|感悟|体会|体验|上班|工作|职场|思考|观点|心得|吐槽|碎碎念|我用|为什么|聊聊|说说/;
+  const TAX_TOOL_STYLE = /工具|软件|插件|配置|安装|下载|使用|怎么|如何|梯子|代理|节点|机场|推荐|效率|快捷|命令|脚本|部署|搭建|上手|设置|技巧/;
+
+  // 标签词表：命中后优先复用站内已有标签的写法，其次用 tag 作为新标签；aliases 为已有标签的别名
+  const TAX_TAGS = [
+    { tag: "嵌入式", re: /嵌入式|单片机|\bmcu\b|固件|裸机|\brtos\b|freertos|lvgl|stm32|esp32|keil|cubemx|烧录|寄存器|\bgpio\b|外设/ },
+    { tag: "STM32", re: /stm32|stm32h7|stm32f1|stm32f4|stm32f103|stm32h750/ },
+    { tag: "ESP32", re: /esp32|esp-idf/ },
+    { tag: "FreeRTOS", re: /freertos|\brtos\b|实时操作系统|任务调度/ },
+    { tag: "LVGL", re: /lvgl|gui\s*guider|\bguider\b|lv_/ },
+    { tag: "单片机", re: /单片机|51单片机|stc89|stc15|\bmcu\b/ },
+    { tag: "嵌入式Linux", re: /嵌入式\s*linux|linux\s*驱动|linux\s*内核|移植\s*linux|buildroot|yocto|uboot|\bu-boot\b/, aliases: ["嵌入式 Linux"] },
+    { tag: "Linux", re: /\blinux\b|ubuntu|debian|fedora|centos|树莓派|raspberry\s*pi|命令行|shell|bash/ },
+    { tag: "BSP", re: /\bbsp\b|板级支持包/ },
+    { tag: "C语言", re: /c语言|\bc\s*语言|指针|结构体|宏定义/, aliases: ["C 语言"] },
+    { tag: "C++", re: /c\+\+|cpp|\bstl\b|\bqt\b/, aliases: ["C ++"] },
+    { tag: "Python", re: /python|django|flask|fastapi|pyside|pyqt/ },
+    { tag: "串口", re: /串口|uart|usart|波特率|ch340|ch341|usb转/ },
+    { tag: "上位机", re: /上位机|桌面软件|串口助手|pyqt|pyside|wpf|winform/ },
+    { tag: "小程序", re: /小程序|微信开发者|uniapp|uni-app|taro|wx\./, aliases: ["微信小程序"] },
+    { tag: "Electron", re: /electron/ },
+    { tag: "桌宠", re: /桌宠|桌面宠物/ },
+    { tag: "前端", re: /前端|html|css|javascript|typescript|\bvue\b|\breact\b|canvas|\bdom\b/ },
+    { tag: "后端", re: /后端|服务器|数据库|mysql|sqlite|redis|mongodb|\bapi\b|nginx|docker/ },
+    { tag: "网络", re: /网络|代理|梯子|翻墙|科学上网|机场|节点|订阅|vpn|clash|karing|v2ray|外网/, aliases: ["代理", "梯子"] },
+    { tag: "GitHub", re: /github|\bgit\b|开源仓库|仓库地址/ },
+    { tag: "AI", re: /\bai\b|aigc|大模型|chatgpt|claude|deepseek|prompt|提示词|人工智能|智能体|\bagent\b/, aliases: ["人工智能", "大模型"] },
+    { tag: "工具", re: /工具|软件|客户端|插件|\bapp\b|安装包/ },
+    { tag: "自动化", re: /自动化|脚本|批处理|定时任务/ },
+    { tag: "效率", re: /效率|提效|省时|快捷/ },
+    { tag: "学习路线", re: /学习路线|学习路径|路线图|从入门到|从点灯到/, aliases: ["学习路径"] },
+    { tag: "踩坑", re: /踩坑|避坑|翻车|坑点/ },
+    { tag: "复盘", re: /复盘|总结|回顾/ },
+    { tag: "教程", re: /教程|手把手|从零|入门|指南/ },
+    { tag: "职业规划", re: /职业规划|职业路径|择业|就业|岗位分类|岗位全景|岗位职责|职业发展/ },
+    { tag: "面试", re: /面试|八股|简历|笔试/ },
+    { tag: "开源", re: /开源项目|开源仓库|源码|github/ },
+    { tag: "实战", re: /实战|从零实现|完整项目|需求分析|架构设计|项目复盘/ },
+    { tag: "悬疑", re: /悬疑|推理|刑侦|犯罪|惊悚|恐怖|烧脑|探案/ },
+    { tag: "电影", re: /电影|影片|院线|票房|大银幕/ },
+    { tag: "剧集", re: /剧集|电视剧|追剧|美剧|日剧|韩剧|英剧|国产剧|网剧|第一季|第二季/ },
+    { tag: "综艺", re: /综艺|真人秀|选秀|脱口秀|喜剧大赛|浪姐|披荆斩棘|歌手|跑男/ },
+    { tag: "纪录片", re: /纪录片/ },
+    { tag: "动漫", re: /动漫|动画|番剧|二次元/ },
+    { tag: "观影笔记", re: /观影|影评|影记|看片|片单|二刷|三刷|剧透/, aliases: ["影评", "影记"] },
+    { tag: "周杰伦", re: /周杰伦|杰伦|\bjay\b/ },
+    { tag: "演唱会", re: /演唱会|巡演|音乐节|现场|抢票|门票|livehouse/, aliases: ["现场"] },
+    { tag: "旅行", re: /旅行|旅游|行程|攻略|citywalk|出发|景点/ },
+    { tag: "摄影", re: /摄影|相机|拍照|修图/ },
+    { tag: "音乐", re: /音乐|歌单|耳机|歌曲|播放器/ },
+    { tag: "生活", re: /生活|日常|周末|心情|日记|随笔|碎碎念/ },
+    { tag: "游戏", re: /游戏|通关|steam|switch|主机/ },
+    { tag: "数码", re: /数码|键盘|鼠标|显示器|充电器|硬件评测/ }
+  ];
+
+  function taxCount(text, re) {
+    if (!text) return 0;
+    const m = String(text).match(new RegExp(re.source, "gi"));
+    return m ? m.length : 0;
+  }
+  function taxScore(f, re) {
+    return Math.min(taxCount(f.title, re), 3) * 4 + Math.min(taxCount(f.excerpt, re), 2) * 2 + Math.min(taxCount(f.body, re), 6);
+  }
+
+  function suggestTaxonomy(input) {
+    input = input || {};
+    const strip = (s) => String(s || "").replace(/\r\n?/g, "\n")
+      .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+      .replace(/\[([^\]]*)\]\([^)]*\)/g, " $1 ")
+      .replace(/https?:\/\/[^\s)]+/g, " ");
+    const f = {
+      title: strip(input.title).trim(),
+      excerpt: strip(input.excerpt).trim(),
+      body: strip(input.body).trim()
+    };
+    f.all = f.title + "\n" + f.excerpt + "\n" + f.body;
+    if (f.all.replace(/\s/g, "").length < 6) return { category: "", tags: [] };
+
+    const tech = taxScore(f, TAX_RULES.tech);
+    const project = taxScore(f, TAX_RULES.project) + (TAX_PROJECT_TITLE.test(f.title) ? 5 : 0);
+    const watch = taxScore(f, TAX_RULES.watch);
+    const life = taxScore(f, TAX_RULES.life);
+    let domain = "essay";
+    if (watch >= 5 && watch >= tech && watch > life) domain = "watch";
+    else if (life >= 4 && life > tech && life >= watch) domain = "life";
+    else if (TAX_PROJECT_TITLE.test(f.title) || (project >= 6 && project >= tech * 0.45)) domain = "project";
+    else if (tech >= 3 || project >= 5) domain = "tech";
+    else if (watch > 0) domain = "watch";
+    else if (life > 0) domain = "life";
+
+    const norm = (s) => String(s || "").replace(/\s+/g, "");
+    const counts = new Map();
+    (input.categories || []).forEach((c) => {
+      const name = String(c || "").trim();
+      if (name) counts.set(name, (counts.get(name) || 0) + 1);
+    });
+    const pickCat = (test) => {
+      let best = "", bestN = -1;
+      counts.forEach((n, name) => { if (test(name, norm(name)) && n > bestN) { best = name; bestN = n; } });
+      return best;
+    };
+    const sepOf = (sample, def) => /\s\/\s/.test(sample || "") ? " / " : (/\//.test(sample || "") ? "/" : def);
+    const plainCat = (names) => [...counts.keys()].find((n) => names.indexOf(norm(n)) >= 0);
+    let category = "";
+
+    if (domain === "tech") {
+      const note = taxScore(f, TAX_NOTE_STYLE), essay = taxScore(f, TAX_ESSAY_STYLE), tool = taxScore(f, TAX_TOOL_STYLE);
+      let sub = "笔记";
+      if (essay >= 4) sub = "随笔";
+      else if (note > tool && note >= 4) sub = "笔记";
+      else if (tool >= 4) sub = "工具";
+      else if (tool > note) sub = "工具";
+      const subRe = { "笔记": /笔记|学习|教程/, "随笔": /随笔|日常|感悟|经验/, "工具": /工具|软件|技巧|网络|配置/ }[sub];
+      let cat = pickCat((name, n) => /^技术/.test(n) && subRe.test(n));
+      if (!cat && sub === "笔记") cat = plainCat(["技术"]);
+      if (!cat) {
+        const sample = pickCat((name, n) => /^技术/.test(n));
+        cat = "技术" + sepOf(sample, " / ") + sub;
+      }
+      category = cat;
+    } else if (domain === "project") {
+      const practical = taxScore(f, /实战|全栈|从零|完整|需求|架构|上线|部署|落地|迭代|开发过程|技术选型|数据库设计|前后端/);
+      const note = taxScore(f, TAX_NOTE_STYLE);
+      const plainTool = taxScore(f, /工具|软件|插件|脚本|倒计时|监控|桌宠|助手|平台|客户端|系统/);
+      let sub = "工具";
+      if (practical >= 8) sub = "实战";
+      else if (note >= 8 && note > plainTool * 2) sub = "笔记";
+      const subRe = { "实战": /实战|开发|全栈/, "工具": /工具|软件|实用|应用/, "笔记": /笔记|复盘|记录/ }[sub];
+      let cat = pickCat((name, n) => /项目|作品|开源/.test(n) && subRe.test(n));
+      if (!cat) cat = plainCat(["项目", "作品", "开源"]);
+      if (!cat) {
+        const sample = pickCat((name, n) => /项目|作品|开源/.test(n));
+        cat = "项目" + sepOf(sample, " / ") + sub;
+      }
+      category = cat;
+    } else if (domain === "watch") {
+      let sub = "观影", subRe = /观影|影记|影评/;
+      if (/悬疑|推理|犯罪|刑侦|惊悚|恐怖|烧脑|探案|反转/.test(f.all)) { sub = "悬疑"; subRe = /悬疑|推理|犯罪|刑侦/; }
+      else if (/综艺|真人秀|选秀|脱口秀|喜剧大赛|浪姐|披荆斩棘/.test(f.all)) { sub = "综艺"; subRe = /综艺/; }
+      else if (/动漫|动画|番剧/.test(f.all)) { sub = "动漫"; subRe = /动漫|动画|番剧/; }
+      else if (/纪录片/.test(f.all)) { sub = "纪录片"; subRe = /纪录片/; }
+      else if (/剧集|电视剧|追剧|美剧|日剧|韩剧|英剧|国产剧|网剧|第一季|第二季/.test(f.all)) { sub = "剧集"; subRe = /剧集|电视剧|追剧|剧/; }
+      else if (/电影|影片|院线|票房|导演/.test(f.all)) { sub = "电影"; subRe = /电影|影片|影视/; }
+      let cat = pickCat((name, n) => /影记|观影|影视|电影|剧集|追剧|悬疑|综艺|动漫|纪录片/.test(n) && subRe.test(n));
+      if (!cat) cat = pickCat((name, n) => /^(影记|观影|观影笔记|影视)$/.test(n));
+      if (!cat) cat = sub === "观影" ? "影记" : "影记 / " + sub;
+      category = cat;
+    } else if (domain === "life") {
+      let sub = "随笔", subRe = /随笔|生活|日常|日记|随记/;
+      if (/旅行|旅游|行程|攻略|citywalk|出发|景点|看海|海边/.test(f.all)) { sub = "旅行"; subRe = /旅行|旅游/; }
+      else if (/演唱会|巡演|音乐节|现场|抢票|门票/.test(f.all)) { sub = "现场"; subRe = /现场|演唱会|live/i; }
+      let cat = pickCat((name, n) => /^(生活|随笔|日记|日常|旅行|随记)/.test(n) && subRe.test(n));
+      if (!cat && sub !== "随笔") {
+        const sample = [...counts.keys()].find((n) => /^生活/.test(norm(n)));
+        cat = "生活" + sepOf(sample, " / ") + sub;
+      }
+      if (!cat) cat = plainCat(["生活", "随笔", "日常", "日记"]) || "生活 / 随笔";
+      category = cat;
+    } else {
+      category = plainCat(["随笔"]) || "随笔";
+    }
+
+    // 标签
+    const existing = [];
+    const seenEx = new Set();
+    (input.tags || []).forEach((t) => {
+      const v = String(t || "").trim(), k = norm(v).toLowerCase();
+      if (v && !seenEx.has(k)) { seenEx.add(k); existing.push(v); }
+    });
+    const tagMap = new Map();
+    const pushTag = (label, score, isExisting) => {
+      const key = norm(label).toLowerCase();
+      if (!key) return;
+      const prev = tagMap.get(key);
+      if (prev) { prev.score = Math.max(prev.score, score); return; }
+      tagMap.set(key, { label, score, order: tagMap.size, isExisting: !!isExisting });
+    };
+    const findExisting = (names) => existing.find((x) => names.some((nm) => norm(x).toLowerCase() === norm(nm).toLowerCase()));
+    TAX_TAGS.forEach((item) => {
+      const s = taxScore(f, item.re);
+      if (s <= 0) return;
+      const ex = findExisting([item.tag].concat(item.aliases || []));
+      pushTag(ex || item.tag, s + (ex ? 1 : 0), !!ex);
+    });
+    existing.forEach((x) => {
+      const k = norm(x).toLowerCase();
+      if (tagMap.has(k)) return;
+      if (TAX_TAGS.some((item) => norm(item.tag).toLowerCase() === k || (item.aliases || []).some((a) => norm(a).toLowerCase() === k))) return;
+      const lit = new RegExp(String(x).replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi");
+      const s = taxScore(f, lit);
+      if (s > 0) pushTag(x, s + 1, true);
+    });
+    let chosen = [...tagMap.values()].sort((a, b) => b.score - a.score || a.order - b.order).slice(0, 5).map((c) => c.label);
+    if (!chosen.length) {
+      const base = { tech: "技术", project: "项目", watch: "观影笔记", life: "生活", essay: "随笔" }[domain];
+      chosen = [findExisting([base]) || base];
+    }
+    return { category, tags: chosen };
+  }
+
   function b64encode(str) {
     const bytes = new TextEncoder().encode(String(str));
     let bin = "";
@@ -724,7 +935,7 @@
 
   const Core = {
     parseData, serialize, textToHtml, htmlToText, b64encode, b64decode,
-    genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview, autoFormat,
+    genId, today, sortPosts, tplEsc, playlistToText, parsePlaylistText, imgMdPreview, autoFormat, suggestTaxonomy,
     concertsToText, parseConcertText, travelsToText, parseTravelText
   };
   if (typeof G.AdminCore === "undefined") G.AdminCore = Core;
@@ -946,6 +1157,7 @@
   function editorHTML() {
     const e = state.editing;
     const cats = Array.from(new Set(state.data.posts.map((p) => p.category).filter(Boolean)));
+    const tagOptions = Array.from(new Set([].concat(state.data.tags || [], ...state.data.posts.map((p) => p.tags || [])).map((t) => String(t || "").trim()).filter(Boolean)));
     return `<div class="admin-panel">
       <div class="admin-panel-head">
         <b>${e.mode === "edit" ? "编辑文章" : "写新文章"}</b>
@@ -967,8 +1179,13 @@
         </div>
         <div class="field">
           <label for="fTags">标签（用逗号分隔）</label>
-          <input id="fTags" type="text" value="${esc(e.tags)}" placeholder="悬疑, 观影笔记" />
+          <input id="fTags" type="text" list="tagList" value="${esc(e.tags)}" placeholder="悬疑, 观影笔记" />
+          <datalist id="tagList">${tagOptions.map((t) => `<option value="${esc(t)}"></option>`).join("")}</datalist>
         </div>
+      </div>
+      <div class="editor-tools admin-tax-tools">
+        <button type="button" class="btn btn-ghost btn-sm btn-tax" data-act="auto-tax" title="根据标题、摘要和正文分析内容，自动补全分类并推荐标签">✨ 自动生成分类 / 标签</button>
+        <span class="admin-hint" id="taxHint">不知道分类、标签写什么？写好标题和正文后点这里，会根据内容自动生成；留空保存时也会自动补上。</span>
       </div>
       <div class="field">
         <label for="fExcerpt">摘要（列表页显示的一句话）</label>
@@ -1208,7 +1425,20 @@
     if (!e.title.trim()) { state.msg = { type: "err", text: "标题不能为空。" }; render(); return; }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(e.date)) { state.msg = { type: "err", text: "请选择日期。" }; render(); return; }
     if (!e.body.trim()) { state.msg = { type: "err", text: "正文不能为空。" }; render(); return; }
-    const tags = e.tags.split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
+    // 分类或标签留空时，按标题、摘要、正文自动补全（已经写了的内容不动）
+    let tags = e.tags.split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
+    const autoFilled = [];
+    if (!e.category.trim() || !tags.length) {
+      const pool = [];
+      (state.data.tags || []).forEach((t) => pool.push(t));
+      state.data.posts.forEach((p) => (p.tags || []).forEach((t) => pool.push(t)));
+      const sug = Core.suggestTaxonomy({
+        title: e.title, excerpt: e.excerpt, body: e.body,
+        categories: state.data.posts.map((p) => p.category), tags: pool
+      });
+      if (!e.category.trim() && sug.category) { e.category = sug.category; autoFilled.push("分类"); }
+      if (!tags.length && sug.tags.length) { tags = sug.tags.slice(); e.tags = tags.join(", "); autoFilled.push("标签"); }
+    }
     const post = {
       id: e.id || genId(e.date),
       title: e.title.trim(),
@@ -1233,7 +1463,7 @@
       await publish((isEdit ? "更新文章：" : "发布文章：") + post.title);
       state.busy = false;
       state.editing = null;
-      state.msg = { type: "ok", text: "已提交到 GitHub。约 1 分钟后线上更新，刷新站点即可看到。" };
+      state.msg = { type: "ok", text: "已提交到 GitHub。约 1 分钟后线上更新，刷新站点即可看到。" + (autoFilled.length ? "（已根据内容自动补全" + autoFilled.join("和") + "）" : "") };
     } catch (err) {
       state.busy = false;
       state.msg = { type: "err", text: friendlyError(err) };
@@ -1415,6 +1645,74 @@
     state.busy = false;
   }
 
+  /* ---------------- 分类 / 标签自动生成（界面逻辑） ---------------- */
+
+  function splitTagList(v) {
+    return String(v || "").split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
+  }
+  function sameTag(a, b) {
+    return String(a).toLowerCase().replace(/\s+/g, "") === String(b).toLowerCase().replace(/\s+/g, "");
+  }
+  function joinNames(list) {
+    const a = list.filter(Boolean);
+    return a.length <= 1 ? (a[0] || "") : a.slice(0, -1).join("、") + "和" + a[a.length - 1];
+  }
+  function taxonomySource() {
+    const g = (id) => { const el = document.getElementById(id); return el ? el.value : ""; };
+    const posts = (state.data && state.data.posts) || [];
+    const tags = [].concat((state.data && state.data.tags) || [], ...posts.map((p) => p.tags || []));
+    return {
+      title: g("fTitle"), excerpt: g("fExcerpt"), body: g("fBody"),
+      categories: posts.map((p) => p.category), tags: tags
+    };
+  }
+  function setTaxHint(text, ok) {
+    const h = document.getElementById("taxHint");
+    if (!h) return;
+    h.textContent = text;
+    h.classList.toggle("is-ok", !!ok);
+  }
+  // mode = "merge"：分类为空才填，标签把推荐项合并去重；mode = "empty"：只在分类 / 标签为空时补上
+  function fillTaxonomy(mode) {
+    const catEl = document.getElementById("fCategory"), tagsEl = document.getElementById("fTags");
+    const out = { filledCategory: "", addedTags: [], suggestion: null, hasCategory: false, hasTags: false };
+    if (!catEl || !tagsEl) return out;
+    const res = Core.suggestTaxonomy(taxonomySource());
+    out.suggestion = res;
+    out.hasCategory = !!catEl.value.trim();
+    out.hasTags = splitTagList(tagsEl.value).length > 0;
+    if (!catEl.value.trim() && res.category) {
+      catEl.value = res.category;
+      out.filledCategory = res.category;
+    }
+    if (mode !== "empty" || !out.hasTags) {
+      const current = splitTagList(tagsEl.value);
+      res.tags.forEach((t) => {
+        if (!current.some((x) => sameTag(x, t)) && !out.addedTags.some((x) => sameTag(x, t))) {
+          current.push(t);
+          out.addedTags.push(t);
+        }
+      });
+      if (out.addedTags.length) tagsEl.value = current.join(", ");
+    }
+    if (state.editing) { state.editing.category = catEl.value; state.editing.tags = tagsEl.value; }
+    return out;
+  }
+  function applyAutoTax() {
+    const src = taxonomySource();
+    if ((src.title + src.excerpt + src.body).replace(/\s/g, "").length < 8) {
+      setTaxHint("内容还太少，先写好标题或正文，再点自动生成。", false);
+      return;
+    }
+    const r = fillTaxonomy("merge");
+    const bits = [];
+    if (r.filledCategory) bits.push("分类「" + r.filledCategory + "」");
+    if (r.addedTags.length) bits.push("标签 " + r.addedTags.join("、"));
+    if (bits.length) setTaxHint("已根据内容填好" + bits.join("，") + "。可以继续手动调整。", true);
+    else if (r.hasCategory && r.hasTags) setTaxHint("分类和标签都已经填好了，没有改动；想按内容重新推荐，可以先清空再点一次。", true);
+    else setTaxHint("没有找到合适的分类或标签，可以手动填写。", false);
+  }
+
   /* ---------------- 正文自动排版（界面逻辑） ---------------- */
 
   function showFmtHint(text, opts) {
@@ -1444,7 +1742,12 @@
       showFmtHint("正文还是空的，先粘贴或写点内容再排版。", { ok: false, undo: false });
       return;
     }
-    const before = { title: titleEl ? titleEl.value : "", excerpt: exEl ? exEl.value : "", body: raw };
+    const catEl = document.getElementById("fCategory");
+    const tagsEl = document.getElementById("fTags");
+    const before = {
+      title: titleEl ? titleEl.value : "", excerpt: exEl ? exEl.value : "", body: raw,
+      category: catEl ? catEl.value : "", tags: tagsEl ? tagsEl.value : ""
+    };
     let res;
     try {
       res = autoFormat(raw, { title: before.title, excerpt: before.excerpt, fillExcerpt: true });
@@ -1454,15 +1757,18 @@
     }
     const nextTitle = before.title.trim() ? before.title : res.title;
     const nextExcerpt = before.excerpt.trim() ? before.excerpt : res.excerpt;
-    const changed = res.text !== raw || nextTitle !== before.title || nextExcerpt !== before.excerpt;
-    if (!changed) {
-      showFmtHint("正文已经是排好版的样子，没有改动。", { ok: true, undo: !!state.fmtUndo });
-      return;
-    }
     ta.value = res.text;
     if (titleEl) titleEl.value = nextTitle;
     if (exEl) exEl.value = nextExcerpt;
     if (state.editing) { state.editing.body = res.text; state.editing.title = nextTitle; state.editing.excerpt = nextExcerpt; }
+    // 正文排好后顺便看看分类 / 标签是否空着：空着就按内容补上
+    const tax = fillTaxonomy("merge");
+    const bodyChanged = res.text !== raw || nextTitle !== before.title || nextExcerpt !== before.excerpt;
+    const changed = bodyChanged || !!tax.filledCategory || tax.addedTags.length > 0;
+    if (!changed) {
+      showFmtHint("正文已经是排好版的样子，没有改动。", { ok: true, undo: !!state.fmtUndo });
+      return;
+    }
     state.fmtUndo = before;
     refreshPreviewIfOpen();
     const s = res.stats || {};
@@ -1473,10 +1779,17 @@
     const filled = [];
     if (res.titleFilled) filled.push("标题");
     if (res.excerptFilled) filled.push("摘要");
-    let detail = opts && opts.auto ? "粘贴完成，已自动排版" : "已自动排版";
-    if (parts.length) detail += "：" + parts.join("、");
-    if (filled.length) detail += (parts.length ? "，" : "：") + "并补上了" + filled.join("和");
-    if (!parts.length && !filled.length) detail += "：整理了段落和换行";
+    if (tax.filledCategory) filled.push("分类");
+    if (tax.addedTags.length) filled.push("标签");
+    let detail;
+    if (!bodyChanged) {
+      detail = "正文已经排好版了，并根据内容补上了" + joinNames(filled);
+    } else {
+      detail = opts && opts.auto ? "粘贴完成，已自动排版" : "已自动排版";
+      if (parts.length) detail += "：" + parts.join("、");
+      if (filled.length) detail += (parts.length ? "，" : "：") + (parts.length ? "并补上了" : "补上了") + joinNames(filled);
+      if (!parts.length && !filled.length) detail += "：整理了段落和换行";
+    }
     showFmtHint(detail + "。可以点「撤销排版」还原。", { ok: true, undo: true });
   }
 
@@ -1486,13 +1799,21 @@
     const ta = document.getElementById("fBody");
     const titleEl = document.getElementById("fTitle");
     const exEl = document.getElementById("fExcerpt");
+    const catEl = document.getElementById("fCategory");
+    const tagsEl = document.getElementById("fTags");
     if (ta) ta.value = u.body;
     if (titleEl) titleEl.value = u.title;
     if (exEl) exEl.value = u.excerpt;
-    if (state.editing) { state.editing.body = u.body; state.editing.title = u.title; state.editing.excerpt = u.excerpt; }
+    if (catEl && u.category !== undefined) catEl.value = u.category;
+    if (tagsEl && u.tags !== undefined) tagsEl.value = u.tags;
+    if (state.editing) {
+      state.editing.body = u.body; state.editing.title = u.title; state.editing.excerpt = u.excerpt;
+      if (u.category !== undefined) state.editing.category = u.category;
+      if (u.tags !== undefined) state.editing.tags = u.tags;
+    }
     state.fmtUndo = null;
     refreshPreviewIfOpen();
-    showFmtHint("已撤销，正文、标题和摘要都恢复成排版前的样子。", { ok: false, undo: false });
+    showFmtHint("已撤销，正文、标题、摘要、分类和标签都恢复成排版前的样子。", { ok: false, undo: false });
   }
 
   function targetKind(t) {
@@ -1967,6 +2288,7 @@
     }
     if (act === "cancel-edit") { state.editing = null; state.fmtUndo = null; state.msg = null; render(); return; }
     if (act === "auto-format") { applyAutoFormat({ auto: false }); return; }
+    if (act === "auto-tax") { applyAutoTax(); return; }
     if (act === "undo-format") { undoAutoFormat(); return; }
     if (act === "toggle-preview") {
       const box = document.getElementById("previewBox");
