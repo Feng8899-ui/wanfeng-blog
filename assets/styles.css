@@ -600,3 +600,26 @@ html.has-bg .site-header { background: color-mix(in srgb, #101216 72%, transpare
   .site-footer { flex-wrap: wrap; }
   .footer-link { margin-left: 0; }
 }
+
+/* ---------- 写作后台 · 歌单音频管理 ---------- */
+.pl-list { display: grid; gap: 10px; margin-bottom: 12px; }
+.pl-row { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 8px 10px; padding: 12px 14px; border: 1px solid var(--ink-14); border-radius: 12px; background: var(--paper-2); }
+.pl-idx { font: 600 12px/1 var(--sans); color: var(--ink-60); align-self: center; letter-spacing: .04em; }
+.pl-fields { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 84px; gap: 8px; }
+.pl-fields input.pl-title, .pl-fields input.pl-artist, .pl-fields input.pl-total { padding: 8px 10px; font-size: 12.5px; }
+.pl-audio { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto auto auto; gap: 8px; align-items: center; }
+.pl-audio input.pl-src { padding: 8px 10px; font: 400 11.5px/1.5 ui-monospace, Menlo, Consolas, monospace; }
+.pl-pick { grid-column: 1 / -1; width: 100%; border: 1px solid var(--ink-14); background: #faf7f1; border-radius: 9px; padding: 8px 10px; font: 400 12px/1.5 var(--sans); color: var(--ink); }
+.pl-pick option { font-size: 12px; }
+.pl-state { font: 500 11px/1.4 var(--sans); color: var(--ink-60); white-space: nowrap; }
+.pl-state.is-ok { color: #2c6440; }
+.pl-state.is-err { color: #9d3a30; }
+.player-credit { margin-top: 8px; font: 400 10px/1.6 var(--sans); color: rgba(41,38,34,.55); }
+.player-credit a { border-bottom: 1px solid currentColor; }
+@media (max-width: 760px) {
+  .pl-row { grid-template-columns: minmax(0, 1fr); }
+  .pl-idx { display: none; }
+  .pl-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .pl-fields input.pl-total { grid-column: 1 / -1; }
+  .pl-audio { grid-template-columns: minmax(0, 1fr); }
+}

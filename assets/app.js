@@ -503,6 +503,7 @@
             <button id="nextBtn" aria-label="下一首">${icon('<path d="M6 5v14l11-7z"/><path d="M19 5v14"/>', 13)}</button>
           </span><span id="totalTime">${esc(now.total || "--:--")}</span></div>
           <div class="player-hint" id="playerHint" hidden></div>
+          ${playlist.some((s) => /^assets\/audio\//.test(s.src || "")) ? `<div class="player-credit">音乐：Kevin MacLeod（<a href="https://incompetech.com/" target="_blank" rel="noopener">incompetech.com</a>）· <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></div>` : ""}
           <audio id="bgAudio"${now.src ? ` src="${esc(now.src)}"` : ""} preload="metadata"></audio>
         </section>
         ${skillsCardHTML()}

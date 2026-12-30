@@ -30,9 +30,12 @@
     .replace(/`/g, "\\`")
     .replace(/\$\{/g, "\\${");
 
-  /* 歌单文本 <-> 数组：每行「歌名 - 歌手 - 时长」 */
+  /* 歌单文本 <-> 数组：每行「歌名 - 歌手 - 时长 - 音源地址」，音源可省略 */
   function playlistToText(list) {
-    return (list || []).map((s) => [s.title, s.artist, s.total].filter(Boolean).join(" - ")).join("\n");
+    return (list || []).map((s) => {
+      const head = [s.title, s.artist, s.total].map((x) => String(x == null ? "" : x)).join(" - ");
+      return s.src ? head + " - " + s.src : head;
+    }).join("\n");
   }
 
   function parsePlaylistText(text) {
@@ -44,7 +47,7 @@
           title: String(parts[0] || "").trim(),
           artist: String(parts[1] || "").trim(),
           total: String(parts[2] || "").trim(),
-          src: ""
+          src: String(parts.slice(3).join(" - ") || "").trim()
         };
       })
       .filter((s) => s.title);
@@ -1252,6 +1255,27 @@
     </div>`;
   }
 
+  function playlistRowHTML(s) {
+    const src = String((s && s.src) || "");
+    return `<div class="pl-row" data-pl>
+      <span class="pl-idx">00</span>
+      <div class="pl-fields">
+        <input class="pl-title" type="text" placeholder="歌名" aria-label="歌名" value="${esc((s && s.title) || "")}" />
+        <input class="pl-artist" type="text" placeholder="歌手" aria-label="歌手" value="${esc((s && s.artist) || "")}" />
+        <input class="pl-total" type="text" placeholder="4:29" aria-label="时长" value="${esc((s && s.total) || "")}" />
+      </div>
+      <div class="pl-audio">
+        <input class="pl-src" type="text" placeholder="音源地址：assets/audio/xxx.mp3 或 https://…" aria-label="音源地址" spellcheck="false" value="${esc(src)}" />
+        <input class="pl-file" type="file" accept="audio/mpeg,.mp3" hidden />
+        <span class="pl-state${src ? " is-ok" : ""}">${src ? "已配置音源" : "暂无音源"}</span>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="pl-pick">站内音频</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="pl-upload">上传音频</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-act="pl-try">试听</button>
+        <button type="button" class="btn btn-danger btn-sm" data-act="pl-remove">删除</button>
+      </div>
+    </div>`;
+  }
+
   function settingsHTML() {
     const s = state.data.site || {};
     const owner = String(s.owner || "晚").trim() || "晚";
@@ -1330,10 +1354,16 @@
       </div>
       <p class="admin-hint admin-hint-block">首页的「技术栈」不需要手动维护：会根据文章和随笔里提到的技术关键词（如 STM32、Python、Git）自动生成。</p>
 
-      <div class="admin-panel-head admin-settings-head"><b>正在听 · 歌单</b><span class="admin-hint">一行一首，第一首为默认显示；用 - 分隔歌名、歌手、时长</span></div>
+      <div class="admin-panel-head admin-settings-head"><b>正在听 · 歌单</b><span class="admin-hint">第一首为默认显示；「上传音频」会把 MP3 存进仓库并自动填好音源与时长</span></div>
       <div class="field">
-        <label for="setPlaylist">播放列表 <span class="field-tip">首页播放器的上一首 / 下一首会按这个列表循环切换</span></label>
-        <textarea id="setPlaylist" rows="8" spellcheck="false" placeholder="晴天 - 周杰伦 - 4:29">${esc(playlistToText(state.data.playlist))}</textarea>
+        <label>播放列表 <span class="field-tip">首页播放器的上一首 / 下一首会按这个列表循环切换；没配音源的曲子只展示、不播放</span></label>
+        <div class="pl-list" id="setPlaylistBox">
+          ${(state.data.playlist || []).map((s, i) => playlistRowHTML(s, i)).join("")}
+        </div>
+        <div class="admin-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-act="pl-add" ${state.busy ? "disabled" : ""}>＋ 添加一首</button>
+          <span class="admin-hint">MP3 建议 ≤ 20MB；上传后还要点最下方的「保存并发布」才会生效。</span>
+        </div>
       </div>
 
       <div class="admin-panel-head admin-settings-head"><b>演唱会地图</b><span class="admin-hint">一行一场，用 | 分隔；日期可省略，也可写区间（2025-06-21/22、2025-12-26~2026-01-13），城市会自动在地图上点亮</span></div>
@@ -1591,6 +1621,163 @@
       branch: CFG.branch
     });
     return UPLOAD_DIR + "/" + name;
+  }
+
+  /* ---------------- 歌单音频：上传到仓库 assets/audio/ ---------------- */
+
+  const AUDIO_DIR = "assets/audio";
+  const MAX_AUDIO_BYTES = 20 * 1024 * 1024;
+  let previewAudio = null;
+  let previewRow = null;
+
+  function fmtDuration(sec) {
+    if (!isFinite(sec) || sec <= 0) return "";
+    const t = Math.round(sec);
+    return Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+  }
+
+  // 用本地文件直接读时长，避免传完才知道是几分钟
+  function probeDuration(file) {
+    return new Promise((resolve) => {
+      let url = "";
+      try {
+        url = URL.createObjectURL(file);
+        const a = new Audio();
+        a.preload = "metadata";
+        a.onloadedmetadata = () => { const d = fmtDuration(a.duration); URL.revokeObjectURL(url); resolve(d); };
+        a.onerror = () => { URL.revokeObjectURL(url); resolve(""); };
+        a.src = url;
+      } catch (e) {
+        if (url) URL.revokeObjectURL(url);
+        resolve("");
+      }
+    });
+  }
+
+  function audioFileName(file) {
+    const base = String((file && file.name) || "track").replace(/\.[^.]+$/, "")
+      .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) || "track";
+    const d = new Date();
+    const p = (n) => String(n).padStart(2, "0");
+    return base + "-" + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate()) + "-" +
+      Math.random().toString(36).slice(2, 6) + ".mp3";
+  }
+
+  async function uploadAudio(file) {
+    const dataUrl = await fileToDataUrl(file);
+    const b64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+    const name = audioFileName(file);
+    await gh("PUT", "/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + AUDIO_DIR + "/" + name, {
+      message: "上传音频：" + name,
+      content: b64,
+      branch: CFG.branch
+    });
+    return AUDIO_DIR + "/" + name;
+  }
+
+  function plRowState(row, text, cls) {
+    if (!row) return;
+    const st = row.querySelector(".pl-state");
+    if (!st) return;
+    st.textContent = text;
+    st.className = "pl-state" + (cls ? " " + cls : "");
+  }
+
+  function renumberPlaylist() {
+    const box = document.getElementById("setPlaylistBox");
+    if (!box) return;
+    Array.from(box.querySelectorAll(".pl-row")).forEach((r, i) => {
+      const idx = r.querySelector(".pl-idx");
+      if (idx) idx.textContent = String(i + 1).padStart(2, "0");
+    });
+  }
+
+  function readPlaylistEditor() {
+    const box = document.getElementById("setPlaylistBox");
+    if (!box) return [];
+    return Array.from(box.querySelectorAll(".pl-row")).map((r) => {
+      const v = (sel) => { const el = r.querySelector(sel); return el ? String(el.value || "").trim() : ""; };
+      return { title: v(".pl-title"), artist: v(".pl-artist"), total: v(".pl-total"), src: v(".pl-src") };
+    }).filter((s) => s.title);
+  }
+
+  async function handlePlaylistAudio(row, file) {
+    if (!row || !file) return;
+    if (!/\.mp3$/i.test(file.name || "") && !/^audio\/(mpeg|mp3)$/.test(file.type || "")) {
+      plRowState(row, "只支持 MP3 文件", "is-err");
+      return;
+    }
+    if (file.size > MAX_AUDIO_BYTES) {
+      plRowState(row, "文件超过 20MB，先压到 128~192kbps 再传", "is-err");
+      return;
+    }
+    const btns = Array.from(row.querySelectorAll("button"));
+    btns.forEach((b) => { b.disabled = true; });
+    plRowState(row, "上传中…");
+    try {
+      const dur = await probeDuration(file);
+      const path = await uploadAudio(file);
+      const srcEl = row.querySelector(".pl-src");
+      if (srcEl) srcEl.value = path;
+      const totalEl = row.querySelector(".pl-total");
+      if (totalEl && !totalEl.value.trim() && dur) totalEl.value = dur;
+      audioCache = null;
+      plRowState(row, "已上传：" + path, "is-ok");
+    } catch (err) {
+      plRowState(row, "上传失败：" + friendlyError(err), "is-err");
+    } finally {
+      btns.forEach((b) => { b.disabled = false; });
+    }
+  }
+
+  let audioCache = null;
+
+  async function listRepoAudio(force) {
+    if (audioCache && !force) return audioCache;
+    const res = await gh("GET", "/repos/" + CFG.owner + "/" + CFG.repo + "/contents/" + AUDIO_DIR + "?ref=" + CFG.branch);
+    const list = Array.isArray(res) ? res.filter((f) => f && /\.mp3$/i.test(f.name || ""))
+      .map((f) => ({ name: String(f.name || ""), path: String(f.path || (AUDIO_DIR + "/" + f.name)) })) : [];
+    list.sort((a, b) => a.name.localeCompare(b.name));
+    audioCache = list;
+    return list;
+  }
+
+  async function openAudioPicker(row) {
+    const old = row.querySelector(".pl-pick");
+    if (old) { old.remove(); return; }
+    plRowState(row, "读取站内音频…", "");
+    let list;
+    try { list = await listRepoAudio(false); } catch (err) { plRowState(row, "读取失败：" + friendlyError(err), "is-err"); return; }
+    if (!list.length) { plRowState(row, "assets/audio/ 里还没有 mp3，先点「上传音频」", "is-err"); return; }
+    const sel = document.createElement("select");
+    sel.className = "pl-pick";
+    sel.innerHTML = `<option value="">选择 assets/audio/ 里的文件…</option>` +
+      list.map((f) => `<option value="${esc(f.path)}">${esc(f.name)}</option>`).join("");
+    const host = row.querySelector(".pl-audio");
+    if (host) host.insertBefore(sel, host.firstChild);
+    plRowState(row, "");
+  }
+
+  function togglePreview(row) {
+    if (!row) return;
+    const input = row.querySelector(".pl-src");
+    const src = input ? String(input.value || "").trim() : "";
+    if (!src) {
+      plRowState(row, "还没有音源，先上传或用外链", "is-err");
+      return;
+    }
+    if (previewRow === row && previewAudio && !previewAudio.paused) {
+      previewAudio.pause();
+      plRowState(row, "已暂停", "");
+      return;
+    }
+    if (previewAudio) previewAudio.pause();
+    previewAudio = new Audio(src);
+    previewRow = row;
+    plRowState(row, "试听中…", "is-ok");
+    previewAudio.addEventListener("ended", () => { if (previewRow === row) plRowState(row, "试听结束", ""); });
+    previewAudio.addEventListener("error", () => { if (previewRow === row) plRowState(row, "这个音频地址打不开", "is-err"); });
+    previewAudio.play().catch(() => plRowState(row, "这个音频地址打不开", "is-err"));
   }
 
   // 把 ![](地址) 作为独立一段插到光标处（前后各留空行）
@@ -2095,9 +2282,9 @@
       return;
     }
     const tags = g("setTags").split(/[,，、]/).map((s) => s.trim()).filter(Boolean);
-    const playlist = parsePlaylistText(g("setPlaylist"));
+    const playlist = readPlaylistEditor();
     if (!playlist.length) {
-      state.msg = { type: "err", text: "歌单至少保留一首歌（每行：歌名 - 歌手 - 时长）。" };
+      state.msg = { type: "err", text: "歌单至少保留一首歌（每行：歌名 / 歌手 / 时长）。" };
       render();
       return;
     }
@@ -2234,6 +2421,41 @@
       if (inp) inp.click();
       return;
     }
+    if (act === "pl-add") {
+      const box = document.getElementById("setPlaylistBox");
+      if (!box) return;
+      const tmp = document.createElement("div");
+      tmp.innerHTML = playlistRowHTML({ title: "", artist: "", total: "", src: "" });
+      const row = tmp.firstElementChild;
+      if (row) {
+        box.appendChild(row);
+        renumberPlaylist();
+        const first = row.querySelector(".pl-title");
+        if (first) first.focus();
+      }
+      return;
+    }
+    if (act === "pl-remove") {
+      const row = el.closest(".pl-row");
+      if (row) row.remove();
+      renumberPlaylist();
+      return;
+    }
+    if (act === "pl-pick") {
+      const row = el.closest(".pl-row");
+      if (row) openAudioPicker(row);
+      return;
+    }
+    if (act === "pl-upload") {
+      const row = el.closest(".pl-row");
+      const inp = row ? row.querySelector(".pl-file") : null;
+      if (inp) inp.click();
+      return;
+    }
+    if (act === "pl-try") {
+      togglePreview(el.closest(".pl-row"));
+      return;
+    }
     if (act === "pick-body-image") {
       const inp = document.getElementById("bodyImageFile");
       if (inp) inp.click();
@@ -2347,6 +2569,29 @@
 
   function onChange(ev) {
     const t = ev.target;
+    if (t && t.classList && t.classList.contains("pl-file") && t.files && t.files[0]) {
+      const file = t.files[0];
+      t.value = "";
+      handlePlaylistAudio(t.closest(".pl-row"), file);
+      return;
+    }
+    if (t && t.classList && t.classList.contains("pl-pick")) {
+      const row = t.closest(".pl-row");
+      if (row && t.value) {
+        const srcEl = row.querySelector(".pl-src");
+        if (srcEl) srcEl.value = t.value;
+        plRowState(row, "已选择站内音频", "is-ok");
+      } else if (row) {
+        plRowState(row, "暂无音源", "");
+      }
+      return;
+    }
+    if (t && t.classList && t.classList.contains("pl-src")) {
+      const row = t.closest(".pl-row");
+      const val = String(t.value || "").trim();
+      plRowState(row, val ? "已配置音源" : "暂无音源", val ? "is-ok" : "");
+      return;
+    }
     if (t && t.id === "avatarFile" && t.files && t.files[0]) {
       pickAvatarFile(t.files[0]);
       return;
