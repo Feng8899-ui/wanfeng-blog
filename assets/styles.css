@@ -210,13 +210,40 @@ html[data-theme="paper"] .home-grid .searchbar { box-shadow: 0 0 0 1px rgba(41, 
 .post-date { font: 500 9.5px/1 var(--sans); color: var(--ink-60); flex: none; letter-spacing: .04em; }
 .tag-pill { font: 500 9px/1 var(--sans); color: var(--ink-60); border: 1px solid var(--ink-14); border-radius: 10px; padding: 4px 8px; }
 
-.cal-head { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px; }
+.cal-head { display: flex; align-items: center; gap: 6px; margin-bottom: 10px; }
 .cal-head strong { font: 600 12px/1 var(--serif); letter-spacing: .08em; }
 .cal-head span { font: 500 9px/1 var(--sans); color: var(--ink-60); }
+.cal-nav { flex: none; width: 22px; height: 22px; display: inline-flex; align-items: center; justify-content: center; padding: 0 0 1px; border: 1px solid var(--ink-14); border-radius: 7px; background: transparent; color: var(--ink-60); font: 600 13px/1 var(--sans); cursor: pointer; transition: background .2s, color .2s; }
+.cal-nav:hover { background: var(--ink-08); color: var(--ink); }
+.cal-chip { margin-left: auto; flex: none; font: 500 9px/1 var(--sans); color: var(--ink-60); background: transparent; border: 1px solid var(--ink-14); border-radius: 999px; padding: 4px 8px; }
+button.cal-chip { cursor: pointer; }
+button.cal-chip:hover { background: var(--ink-08); color: var(--ink); }
+.cal-legend { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font: 500 9px/1 var(--sans); color: var(--ink-60); }
+.cal-legend span { display: inline-flex; align-items: center; gap: 4px; }
 .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; text-align: center; }
 .cal-grid .wd { font: 600 8px/1 var(--sans); color: var(--ink-60); padding: 4px 0 7px; }
-.cal-grid .day { font: 500 9.5px/1 var(--sans); color: var(--ink-60); padding: 5px 0; border-radius: 5px; }
+.cal-grid .day { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 24px; padding: 4px 0 3px; border: 0; border-radius: 5px; background: transparent; font: 500 9.5px/1 var(--sans); color: var(--ink-60); cursor: default; }
+.cal-grid .day .dm { display: flex; gap: 2px; height: 4px; }
+.cal-grid .day.has { color: var(--ink); font-weight: 600; cursor: pointer; }
+.cal-grid .day.has:hover { background: var(--ink-08); }
 .cal-grid .day.today { background: var(--accent, #3c5670); color: #fff; }
+.cal-grid .day.is-sel { background: rgba(0, 0, 0, .10); color: var(--ink); box-shadow: inset 0 0 0 1px var(--ink-26); }
+.cal-grid .day.today.is-sel { color: #fff; }
+.cal-dot { display: inline-block; width: 4px; height: 4px; border-radius: 50%; flex: none; }
+.cal-dot.d-p { background: #4a66a8; }
+.cal-dot.d-c { background: #c2553a; }
+.cal-dot.d-t { background: #3f7d5f; }
+.cal-grid .day.today .cal-dot { box-shadow: 0 0 0 1.5px rgba(255, 255, 255, .75); }
+.cal-panel { margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--ink-14); display: grid; gap: 4px; }
+.cal-panel-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.cal-panel-head b { font: 600 10.5px/1.4 var(--sans); color: var(--ink); }
+.cal-panel-head span { font: 500 9px/1 var(--sans); color: var(--ink-60); }
+.cal-clear { padding: 0; border: 0; background: transparent; font: 500 9.5px/1.4 var(--sans); color: var(--accent); border-bottom: 1px solid currentColor; cursor: pointer; }
+.cal-item { display: flex; align-items: center; gap: 6px; padding: 1px 0; font: 500 10.5px/1.5 var(--sans); color: var(--ink); border: 0; }
+.cal-item .ci-txt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-item .ci-date { flex: none; font-size: 9px; color: var(--ink-60); }
+.cal-item:hover .ci-txt { color: var(--accent); }
+.cal-empty { font: 400 10px/1.6 var(--sans); color: var(--ink-60); }
 
 .stat-head { font: 600 12px/1 var(--serif); letter-spacing: .1em; margin-bottom: 14px; }
 .stat-row { display: flex; justify-content: space-between; padding: 7px 0; font: 500 10px/1 var(--sans); color: var(--ink-60); }

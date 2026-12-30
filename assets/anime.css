@@ -381,16 +381,55 @@ html[data-theme="paper"] .home-grid .card:hover { box-shadow: var(--shadow-lg); 
 }
 
 /* ---------- 日历 ---------- */
-.home-grid .cal-head span {
+.home-grid .cal-head { gap: 5px; }
+.home-grid .cal-head strong { font-size: 12px; }
+.home-grid .cal-head span,
+.home-grid .cal-chip {
   color: #16151a;
   font-weight: 700;
   background: #fff;
   border: 1.5px solid #16151a;
   border-radius: 999px;
   padding: 4px 8px;
+  box-shadow: 0 1.5px 0 #16151a;
 }
+.home-grid .cal-nav {
+  width: 22px;
+  height: 22px;
+  color: #16151a;
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 7px;
+  font-weight: 800;
+  box-shadow: 0 1.5px 0 #16151a;
+  transition: background .15s, transform .15s;
+}
+.home-grid .cal-nav:hover { background: var(--c-lemon, #ffe66d); color: #16151a; transform: translateY(-1px); }
+.home-grid .cal-chip.cal-today:hover { background: var(--c-lemon, #ffe66d); color: #16151a; }
+.home-grid .cal-legend { color: #4a4650; font-weight: 700; }
+.home-grid .cal-legend span { gap: 3px; }
 .home-grid .cal-grid .wd { color: #4a4650; font-weight: 800; }
 .home-grid .cal-grid .day { color: #16151a; font-weight: 600; }
+.home-grid .cal-grid .day.has:hover { background: #fff; box-shadow: 0 1.5px 0 #16151a; }
+.home-grid .cal-grid .day.is-sel:not(.today) {
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 8px;
+  box-shadow: 0 1.5px 0 #16151a;
+  color: #16151a;
+}
+.home-grid .cal-dot { width: 5px; height: 5px; box-shadow: 0 0 0 1px #16151a; }
+.home-grid .cal-dot.d-p { background: var(--a-blue, #1e9bff); }
+.home-grid .cal-dot.d-c { background: var(--a-coral, #ff6b4a); }
+.home-grid .cal-dot.d-t { background: var(--a-mint, #12c48b); }
+.home-grid .cal-panel { border-top: 2px dashed rgba(22, 21, 26, .3); gap: 3px; }
+.home-grid .cal-panel-head b { color: #16151a; font-weight: 800; font-size: 10.5px; }
+.home-grid .cal-panel-head span { color: #4a4650; font-weight: 700; }
+.home-grid .cal-clear { color: #16151a; font-weight: 800; border-bottom: 2px solid #16151a; }
+.home-grid .cal-item { color: #16151a; font-weight: 600; }
+.home-grid .cal-item:hover .ci-txt { color: #16151a; text-decoration: underline; text-decoration-thickness: 2px; }
+.home-grid .cal-item .ci-date { color: #4a4650; font-weight: 700; }
+.home-grid .cal-empty { color: #4a4650; font-weight: 600; }
 .home-grid .cal-grid .day.today {
   background: var(--accent);
   color: #fff;

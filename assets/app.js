@@ -23,22 +23,232 @@
     rss: icon('<path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/>')
   };
 
-  function calendarHTML() {
-    const now = new Date();
-    const y = now.getFullYear(), m = now.getMonth();
-    const first = new Date(y, m, 1);
+  /* ---------------- 日历：可翻月，标记文章 / 演出 / 旅行 ---------------- */
+
+  const cal2 = (n) => String(n).padStart(2, "0");
+  const calView = { y: 0, m: 0, sel: "" };
+  let calIndexCache = null;
+
+  const CAL_KINDS = [
+    { key: "p", cls: "d-p", name: "文章" },
+    { key: "c", cls: "d-c", name: "演出" },
+    { key: "t", cls: "d-t", name: "旅行" }
+  ];
+
+  function calNow() {
+    const d = new Date();
+    return { y: d.getFullYear(), m: d.getMonth() + 1, d: d.getDate() };
+  }
+
+  // 解析单个日期：2025-06-21 / 2025-06 / 2025
+  function calYMD(part) {
+    const s = String(part || "").trim().replace(/日|号/g, "");
+    let m = s.match(/^(\d{4})\s*[-./年]\s*(\d{1,2})\s*[-./月]\s*(\d{1,2})$/);
+    if (m) return { y: +m[1], m: +m[2], d: +m[3] };
+    m = s.match(/^(\d{4})\s*[-./年]\s*(\d{1,2})\s*月?$/);
+    if (m) return { y: +m[1], m: +m[2], d: 0 };
+    m = s.match(/^(\d{4})\s*年?$/);
+    if (m) return { y: +m[1], m: 0, d: 0 };
+    return null;
+  }
+
+  // 把 2025-06-21 / 2025-06-21/22 / 2025-12-26~2026-01-13 / 2025-06 展开成日与月
+  function calExpand(raw) {
+    const days = [], months = [];
+    const addDay = (y, m, d) => {
+      if (!y || !(m >= 1 && m <= 12) || !(d >= 1 && d <= 31)) return;
+      const k = y + "-" + cal2(m) + "-" + cal2(d);
+      if (days.indexOf(k) < 0) days.push(k);
+    };
+    const addMonth = (y, m) => {
+      if (!y || !(m >= 1 && m <= 12)) return;
+      const k = y + "-" + cal2(m);
+      if (months.indexOf(k) < 0) months.push(k);
+    };
+    let s = String(raw || "").trim();
+    if (!s) return { days, months };
+    s = s.replace(/／/g, "/").replace(/．/g, ".").replace(/～/g, "~").replace(/[—–]/g, "~").replace(/至|到/g, "~");
+
+    // 整串就是一个日期（含 2025/6/21 这种用斜杠写的写法）
+    const whole = calYMD(s);
+    if (whole) {
+      if (whole.d) addDay(whole.y, whole.m, whole.d);
+      else if (whole.m) addMonth(whole.y, whole.m);
+      return { days, months };
+    }
+
+    if (s.indexOf("~") >= 0) {
+      const seg = s.split("~").map((t) => t.trim()).filter(Boolean);
+      if (seg.length === 2) {
+        const a = calYMD(seg[0]);
+        let b = calYMD(seg[1]);
+        if (a && !b) {
+          const t = seg[1];
+          if (/^\d{1,2}$/.test(t)) b = { y: a.y, m: a.m, d: +t };
+          else {
+            const md = t.match(/^(\d{1,2})\s*[-./月]\s*(\d{1,2})$/);
+            if (md) b = { y: a.y, m: +md[1], d: +md[2] };
+          }
+        }
+        if (a && b && a.d && b.d) {
+          const s0 = new Date(a.y, a.m - 1, a.d);
+          const span = Math.round((new Date(b.y, b.m - 1, b.d) - s0) / 86400000);
+          if (span >= 0 && span <= 62) {
+            for (let i = 0; i <= span; i++) {
+              const t = new Date(a.y, a.m - 1, a.d + i);
+              addDay(t.getFullYear(), t.getMonth() + 1, t.getDate());
+            }
+          } else {
+            addDay(a.y, a.m, a.d);
+            addDay(b.y, b.m, b.d);
+          }
+        } else if (a && b && !a.d && !b.d) {
+          addMonth(a.y, a.m);
+          addMonth(b.y, b.m);
+        } else if (a) {
+          if (a.d) addDay(a.y, a.m, a.d); else addMonth(a.y, a.m);
+        }
+        return { days, months };
+      }
+    }
+
+    let prev = null;
+    s.split("/").map((t) => t.trim()).filter(Boolean).forEach((part) => {
+      const p = calYMD(part);
+      if (p) {
+        prev = p;
+        if (p.d) addDay(p.y, p.m, p.d);
+        else if (p.m) addMonth(p.y, p.m);
+        return;
+      }
+      if (/^\d{1,2}$/.test(part) && prev && prev.d) addDay(prev.y, prev.m, +part);
+    });
+    return { days, months };
+  }
+
+  // 建立索引：日期 -> { p: 文章, c: 演出, t: 旅行 }；只记到月份的挂到 "YYYY-MM-00"
+  function calIndex() {
+    if (calIndexCache) return calIndexCache;
+    const map = {};
+    const put = (key, kind, item) => {
+      if (!map[key]) map[key] = { p: [], c: [], t: [] };
+      map[key][kind].push(item);
+    };
+    const putAll = (raw, kind, item) => {
+      const e = calExpand(raw);
+      e.days.forEach((k) => put(k, kind, item));
+      e.months.forEach((k) => put(k + "-00", kind, item));
+    };
+    const posts = (typeof POSTS !== "undefined" && Array.isArray(POSTS)) ? POSTS : [];
+    posts.forEach((p) => putAll(p.date, "p", { label: p.title || "文章", href: "#/post/" + p.id }));
+    getConcerts().forEach((c) => putAll(c.date, "c", {
+      label: [c.city, c.title].filter(Boolean).join(" · ") || "演出",
+      href: "#/concerts"
+    }));
+    getTravels().forEach((c) => putAll(c.date, "t", {
+      label: [c.city, c.spot].filter(Boolean).join(" · ") || "旅行",
+      href: "#/travels"
+    }));
+    calIndexCache = map;
+    return map;
+  }
+
+  function calItemHTML(it, kindCls, dateText) {
+    return `<a class="cal-item" href="${it.href}" title="${esc(it.label)}">
+      <i class="cal-dot ${kindCls}"></i>
+      <span class="ci-txt">${esc(it.label)}</span>
+      ${dateText ? `<span class="ci-date">${esc(dateText)}</span>` : ""}
+    </a>`;
+  }
+
+  function calInnerHTML() {
+    const now = calNow();
+    if (!calView.y) { calView.y = now.y; calView.m = now.m; }
+    const y = calView.y, m = calView.m;
+    const idx = calIndex();
+    const first = new Date(y, m - 1, 1);
     const start = (first.getDay() + 6) % 7;
-    const total = new Date(y, m + 1, 0).getDate();
+    const total = new Date(y, m, 0).getDate();
     const wd = ["一", "二", "三", "四", "五", "六", "日"];
     let cells = wd.map((w) => `<span class="wd">${w}</span>`).join("");
-    for (let i = 0; i < start; i++) cells += "<span></span>";
+    for (let i = 0; i < start; i++) cells += `<span class="day is-empty"></span>`;
     for (let d = 1; d <= total; d++) {
-      cells += `<span class="day${d === now.getDate() ? " today" : ""}">${d}</span>`;
+      const key = y + "-" + cal2(m) + "-" + cal2(d);
+      const g = idx[key];
+      const n = g ? g.p.length + g.c.length + g.t.length : 0;
+      const isToday = (y === now.y && m === now.m && d === now.d);
+      const dots = g ? CAL_KINDS.filter((k) => g[k.key].length).map((k) => `<i class="cal-dot ${k.cls}"></i>`).join("") : "";
+      cells += `<button type="button" class="day${isToday ? " today" : ""}${calView.sel === key ? " is-sel" : ""}${n ? " has" : ""}" data-cal-day="${key}"${n ? ` title="${n} 条记录"` : ""}><span class="dn">${d}</span><span class="dm">${dots}</span></button>`;
     }
-    return `<section class="card tone-apricot">
-      <div class="cal-head"><strong>${y}年${m + 1}月</strong><span>日历</span></div>
+
+    const prefix = y + "-" + cal2(m) + "-";
+    const monthItems = [];
+    Object.keys(idx).forEach((k) => {
+      if (k.indexOf(prefix) !== 0) return;
+      CAL_KINDS.forEach((kind) => {
+        idx[k][kind.key].forEach((it) => monthItems.push({ it: it, cls: kind.cls, key: k }));
+      });
+    });
+    monthItems.sort((a, b) => a.key.localeCompare(b.key));
+
+    let panel;
+    if (calView.sel) {
+      const g = idx[calView.sel] || { p: [], c: [], t: [] };
+      const selItems = [];
+      CAL_KINDS.forEach((kind) => g[kind.key].forEach((it) => selItems.push({ it: it, cls: kind.cls })));
+      const md = calView.sel.slice(5);
+      panel = `<div class="cal-panel-head"><b>${+md.slice(0, 2)}月${+md.slice(3, 5)}日</b><button type="button" class="cal-clear" data-cal-day="">看整月</button></div>` +
+        (selItems.length
+          ? selItems.map((x) => calItemHTML(x.it, x.cls, "")).join("")
+          : `<div class="cal-empty">这一天没有记录。</div>`);
+    } else if (monthItems.length) {
+      panel = `<div class="cal-panel-head"><b>${m}月记事</b><span>${monthItems.length} 条</span></div>` +
+        monthItems.map((x) => calItemHTML(x.it, x.cls, x.key.slice(8) === "00" ? "" : x.key.slice(5))).join("");
+    } else {
+      panel = `<div class="cal-empty">这个月没有记录，翻翻别的月份。</div>`;
+    }
+
+    const isOther = (y !== now.y || m !== now.m);
+    return `<div class="cal-head">
+        <button type="button" class="cal-nav" data-cal-nav="-1" aria-label="上个月">‹</button>
+        <strong>${y}年${m}月</strong>
+        <button type="button" class="cal-nav" data-cal-nav="1" aria-label="下个月">›</button>
+        ${isOther ? `<button type="button" class="cal-chip cal-today" data-cal-today>回本月</button>` : `<span class="cal-chip">日历</span>`}
+      </div>
+      <div class="cal-legend">${CAL_KINDS.map((k) => `<span><i class="cal-dot ${k.cls}"></i>${k.name}</span>`).join("")}</div>
       <div class="cal-grid">${cells}</div>
-    </section>`;
+      <div class="cal-panel">${panel}</div>`;
+  }
+
+  function calendarHTML() {
+    return `<section class="card tone-apricot cal-card">${calInnerHTML()}</section>`;
+  }
+
+  function calRerender() {
+    const box = document.querySelector(".cal-card");
+    if (!box) return;
+    box.innerHTML = calInnerHTML();
+  }
+
+  function calShift(delta) {
+    const now = calNow();
+    if (!calView.y) { calView.y = now.y; calView.m = now.m; }
+    let m = calView.m + delta, y = calView.y;
+    while (m < 1) { m += 12; y -= 1; }
+    while (m > 12) { m -= 12; y += 1; }
+    calView.y = y; calView.m = m; calView.sel = "";
+    calRerender();
+  }
+
+  function calGoToday() {
+    const now = calNow();
+    calView.y = now.y; calView.m = now.m; calView.sel = "";
+    calRerender();
+  }
+
+  function calPick(key) {
+    calView.sel = (key && calView.sel !== key) ? key : "";
+    calRerender();
   }
 
   function postRow(p) {
@@ -2011,6 +2221,16 @@
   });
   document.getElementById("mobileMenu").addEventListener("click", (e) => {
     if (e.target.tagName === "A") document.getElementById("mobileMenu").hidden = true;
+  });
+
+  document.addEventListener("click", (e) => {
+    const t = e.target;
+    if (!t || !t.closest) return;
+    const nav = t.closest("[data-cal-nav]");
+    if (nav) { calShift(parseInt(nav.dataset.calNav, 10) || 0); return; }
+    if (t.closest("[data-cal-today]")) { calGoToday(); return; }
+    const day = t.closest("[data-cal-day]");
+    if (day) { calPick(day.dataset.calDay || ""); return; }
   });
 
   document.getElementById("year").textContent = new Date().getFullYear();
