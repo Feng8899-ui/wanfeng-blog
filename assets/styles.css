@@ -723,3 +723,34 @@ html.has-bg .site-header { background: color-mix(in srgb, #101216 72%, transpare
   .pet-body, .pet-eye-open, .pet-zzz, .pet-wrap.is-sleep .pet-body, .pet-wrap.is-happy .pet-body, .pet-wrap.is-drag .pet-body { animation: none !important; }
 }
 .pet-wrap.is-hidden .pet-zzz, .pet-wrap.is-hidden .pet-bubble, .pet-wrap.is-hidden .pet-card { display: none; }
+
+/* ---------- 导航：「生活」下拉菜单 ---------- */
+.nav-drop { position: relative; }
+.nav-drop-btn { display: inline-flex; align-items: center; gap: 5px; padding: 10px 0; border: 0; background: transparent; font: 500 12.5px/1 var(--serif); letter-spacing: .1em; color: var(--nav-muted); cursor: pointer; transition: color .2s var(--ease); }
+.nav-drop-btn:hover, .nav-drop-btn[aria-expanded="true"], .nav-drop.open .nav-drop-btn, .nav-drop.has-active .nav-drop-btn { color: var(--nav-ink); }
+.nav-caret { width: 6px; height: 6px; border-right: 1.4px solid currentColor; border-bottom: 1.4px solid currentColor; transform: translateY(-2px) rotate(45deg); opacity: .75; transition: transform .2s var(--ease); }
+.nav-drop:hover .nav-caret, .nav-drop.open .nav-caret { transform: translateY(1px) rotate(225deg); }
+.nav-drop-menu { position: absolute; top: 100%; left: 50%; z-index: 45; min-width: 132px; margin: 0; padding: 6px; list-style: none; background: #1a1e24; border: 1px solid rgba(255, 255, 255, .12); border-radius: 12px; box-shadow: 0 12px 28px rgba(0, 0, 0, .35); opacity: 0; visibility: hidden; pointer-events: none; transform: translateX(-50%) translateY(4px); transition: opacity .18s var(--ease), transform .18s var(--ease), visibility .18s var(--ease); }
+html[data-theme="paper"] .nav-drop-menu { background: #fff; border-color: rgba(41, 38, 34, .12); box-shadow: 0 12px 28px rgba(41, 38, 34, .16); }
+.nav-drop:hover .nav-drop-menu, .nav-drop:focus-within .nav-drop-menu, .nav-drop.open .nav-drop-menu { opacity: 1; visibility: visible; pointer-events: auto; transform: translateX(-50%) translateY(0); }
+.nav-links .nav-drop-menu a { display: block; padding: 8px 12px; border-radius: 8px; font: 500 12px/1 var(--serif); letter-spacing: .06em; color: var(--nav-muted); white-space: nowrap; }
+.nav-links .nav-drop-menu a:hover, .nav-links .nav-drop-menu a.active { color: var(--nav-ink); background: rgba(255, 255, 255, .08); }
+html[data-theme="paper"] .nav-links .nav-drop-menu a:hover, html[data-theme="paper"] .nav-links .nav-drop-menu a.active { background: rgba(41, 38, 34, .06); }
+.nav-links .nav-drop-menu a.active::after { display: none; }
+
+/* ---------- 技术栈卡片：放大图标与文字 ---------- */
+.skill-grid { gap: 14px 8px; }
+.skill-item { gap: 7px; font-size: 10px; }
+.skill-icon { width: 36px; height: 36px; border-radius: 10px; font-size: 15px; }
+.skill-icon-sm { font-size: 11.5px; }
+.skill-name { line-height: 1.25; }
+.skill-auto { font-size: 9.5px; }
+.skill-foot { margin-top: 14px; font-size: 9.5px; }
+
+/* ---------- 标签云：折叠开关 ---------- */
+.tag-more { display: inline-flex; align-items: center; gap: 4px; margin-top: 10px; padding: 4px 10px; border: 1px dashed var(--ink-26); border-radius: 999px; background: transparent; color: var(--ink-60); font: 500 9px/1 var(--sans); cursor: pointer; transition: color .2s, border-color .2s, background .2s; }
+.tag-more:hover { color: var(--ink); border-color: var(--ink-60); }
+.nav-links .nav-drop-menu a { color: #d9d4c9; }
+html[data-theme="paper"] .nav-links .nav-drop-menu a { color: var(--ink-60); }
+.nav-drop-btn { position: relative; }
+.nav-drop.has-active .nav-drop-btn::after { content: ""; position: absolute; left: 6%; right: 16%; bottom: 2px; height: 2px; border-radius: 2px; background: var(--accent-soft); }

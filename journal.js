@@ -84,7 +84,24 @@
       document.body.append(star);setTimeout(()=>star.remove(),700);
     });
   }
-  const summary = p => ((clean(p.excerpt)!==p.title && clean(p.excerpt))||clean(p.content.replace(/<(pre|table|figure)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<\/\w+>/g,' $&')).split(/\s*\|\s*/)[0]||p.category).replace(/^核心一句话[：:]\s*/,'').slice(0,100);
+  // 摘要：优先停在一句话结束处；句子过长时退到逗号 / 顿号层级并补省略号，不切在词或字中间
+  function clipSummary(text,max){
+    const s=String(text||'').replace(/\s+/g,' ').trim();
+    if(s.length<=max) return s;
+    const head=s.slice(0,max);
+    const sent=head.match(/^(.*[。！？!?；;…])[」』”’）)】]*/);
+    if(sent&&sent[0].length>=Math.floor(max*.45)) return sent[0].trim();
+    const cut=head.replace(/[，,、：:（(「『“《\s]+$/,'');
+    const i=Math.max(cut.lastIndexOf('，'),cut.lastIndexOf(','),cut.lastIndexOf('、'),cut.lastIndexOf('：'),cut.lastIndexOf(':'),cut.lastIndexOf('；'),cut.lastIndexOf(';'));
+    if(i>=Math.floor(max*.5)) return cut.slice(0,i).replace(/[，,、：:；;\s]+$/,'')+'…';
+    let out=cut;
+    if(/[A-Za-z0-9]$/.test(out)&&/[A-Za-z0-9]/.test(s.charAt(out.length))){
+      const sp=out.lastIndexOf(' ');
+      if(sp>max*.6) out=out.slice(0,sp);
+    }
+    return out.replace(/[，,、：:；;（(「『“《\s]+$/,'')+'…';
+  }
+  const summary = p => clipSummary(((clean(p.excerpt)!==p.title && clean(p.excerpt))||clean(p.content.replace(/<(pre|table|figure)\b[^>]*>[\s\S]*?<\/\1>/gi,' ').replace(/<\/\w+>/g,' $&')).split(/\s*\|\s*/)[0]||p.category).replace(/^核心一句话[：:]\s*/,''),76);
   const isWork = p => !/桌宠/.test(p.title) && /项目|作品|开源|工具|助手|倒计时|监控|小程序|实战/.test(p.category+' '+p.title+' '+p.tags.join(' '));
   function workCard(p,index){
     const tmp=document.createElement('template');tmp.innerHTML=p.content;

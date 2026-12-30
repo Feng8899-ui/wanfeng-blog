@@ -503,6 +503,32 @@
     return "在 " + where.join("、") + "里提到，共 " + s.mentions + " 次 · 点击搜索";
   }
 
+  /* ---------------- 标签云：默认只露前 10 个，可展开 / 收起 ---------------- */
+
+  const TAG_CLOUD_FOLD = 8;
+  let tagCloudOpen = false;
+
+  function tagCloudHTML() {
+    const tags = (typeof TAGS !== "undefined" && Array.isArray(TAGS)) ? TAGS : [];
+    const show = tagCloudOpen ? tags : tags.slice(0, TAG_CLOUD_FOLD);
+    return `<div class="tag-cloud${tagCloudOpen ? " is-open" : ""}">${show.map((t) => `<button data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>` +
+      (tags.length > TAG_CLOUD_FOLD
+        ? `<button type="button" class="tag-more" data-tag-toggle aria-expanded="${tagCloudOpen}">${tagCloudOpen ? "收起标签" : "展开全部 " + tags.length + " 个标签"}</button>`
+        : "");
+  }
+
+  function bindTagClicks(scope) {
+    if (!scope) return;
+    scope.querySelectorAll("[data-tag]").forEach((b) => b.addEventListener("click", () => openSearch(b.dataset.tag)));
+  }
+
+  function renderTagCloud() {
+    const box = document.getElementById("tagCloudWrap");
+    if (!box) return;
+    box.innerHTML = tagCloudHTML();
+    bindTagClicks(box);
+  }
+
   function skillsCardHTML() {
     const skills = deriveSkills(POSTS, NOTES);
     const postCount = POSTS.length, noteCount = NOTES.length;
@@ -745,7 +771,7 @@
           <div class="stat-row"><span>访问人数</span><b id="visitTotal" title="不同浏览器打开过本站的次数（站长自己不计入）">—</b></div>
           <div class="stat-row"><span>当前在线</span><b id="visitOnline" title="最近 1~2 分钟内正在浏览的人数（估算）">—</b></div>
           <div class="stat-sub">标签云</div>
-          <div class="tag-cloud">${TAGS.map((t) => `<button data-tag="${esc(t)}">${esc(t)}</button>`).join("")}</div>
+          <div id="tagCloudWrap">${tagCloudHTML()}</div>
         </section>
         <div class="map-pair">
           ${homeConcertHTML()}
@@ -754,7 +780,7 @@
       </aside>
     </div>`;
     document.getElementById("homeSearch").addEventListener("click", openSearch);
-    app.querySelectorAll("[data-tag]").forEach((b) => b.addEventListener("click", () => openSearch(b.dataset.tag)));
+    bindTagClicks(app);
     app.querySelectorAll("[data-skill]").forEach((b) => b.addEventListener("click", () => {
       openSearch({ label: b.dataset.skill, terms: String(b.dataset.terms || "").split(/\s+/).filter(Boolean) });
     }));
@@ -2055,6 +2081,47 @@
 
   function setActive(name) {
     document.querySelectorAll("[data-nav]").forEach((a) => a.classList.toggle("active", a.dataset.nav === name));
+    document.querySelectorAll(".nav-drop").forEach((li) => {
+      li.classList.toggle("has-active", !!li.querySelector(".nav-drop-menu [data-nav].active"));
+    });
+  }
+
+  // 「生活」下拉：点按钮开关，点别处 / 按 Esc / 选了菜单项都收起（桌面端另有 :hover 直接展开）
+  function navDropCloseAll() {
+    document.querySelectorAll(".nav-drop.open").forEach((li) => {
+      li.classList.remove("open");
+      const b = li.querySelector(".nav-drop-btn");
+      if (b) b.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  function navDropToggle(btn) {
+    const drop = btn.closest(".nav-drop");
+    if (!drop) return;
+    const open = !drop.classList.contains("open");
+    navDropCloseAll();
+    if (open) {
+      drop.classList.add("open");
+      btn.setAttribute("aria-expanded", "true");
+    }
+  }
+
+  function initNavDrop() {
+    document.addEventListener("click", (e) => {
+      const t = e.target;
+      if (!t || !t.closest) return;
+      const btn = t.closest(".nav-drop-btn");
+      if (btn) { e.preventDefault(); navDropToggle(btn); return; }
+      navDropCloseAll();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Escape") return;
+      const open = document.querySelector(".nav-drop.open");
+      if (!open) return;
+      navDropCloseAll();
+      const b = open.querySelector(".nav-drop-btn");
+      if (b) b.focus();
+    });
   }
 
   /* ---------------- 访问统计：访问人数 / 当前在线 ----------------
@@ -2452,7 +2519,7 @@
   function petApplyPos() {
     if (!petEl || !pet) return;
     let x = pet.x, y = pet.y;
-    if (x == null || y == null) { x = window.innerWidth - PET_W - 20; y = window.innerHeight - 122; }
+    if (x == null || y == null) { x = window.innerWidth - PET_W - 16; y = window.innerHeight - 92 - 78; }
     const p = petPlace(x, y);
     if (pet.x != null) { pet.x = p.x; pet.y = p.y; }
   }
@@ -2653,6 +2720,13 @@
     if (day) { calPick(day.dataset.calDay || ""); return; }
   });
 
+  document.addEventListener("click", (e) => {
+    const t = e.target && e.target.closest ? e.target.closest("[data-tag-toggle]") : null;
+    if (!t) return;
+    tagCloudOpen = !tagCloudOpen;
+    renderTagCloud();
+  });
+
   document.getElementById("year").textContent = new Date().getFullYear();
   syncAdminLink();
   (function applySiteChrome() {
@@ -2677,6 +2751,7 @@
     }
   })();
   window.addEventListener("hashchange", route);
+  initNavDrop();
   initPet();
   route();
 })();

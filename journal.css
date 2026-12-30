@@ -157,3 +157,20 @@ html[data-view=admin] .j-admin{display:none}
   .j-admin,.j-admin-ico{animation:none}
   .j-admin::before{display:none}
 }
+
+/* ===== 写作后台入口：收成一个安静的小圆钮，悬浮 / 聚焦时再展开 ===== */
+.j-admin{right:18px;bottom:18px;width:38px;height:38px;padding:3px;gap:0;background:#fff8ea;box-shadow:2px 2px 0 #17161c;animation:none;transition:width .28s cubic-bezier(.34,1.56,.64,1),padding .28s,gap .28s,box-shadow .2s,background .28s,transform .18s}
+.j-admin::before{display:none}
+.j-admin-ico{width:28px;height:28px;font-size:14px;animation:none;transition:transform .25s}
+.j-admin-txt{display:grid;gap:1px;text-align:left;line-height:1.1;max-width:0;opacity:0;overflow:hidden;white-space:nowrap;transition:max-width .26s ease,opacity .18s ease}
+.j-admin-arrow{max-width:0;opacity:0;overflow:hidden;font:700 13px/1 var(--sans);font-style:normal;transition:max-width .2s ease,opacity .18s ease}
+.j-admin:hover,.j-admin:focus-visible{width:158px;padding:3px 12px 3px 3px;gap:8px;background:linear-gradient(115deg,#ff8fd0,#ffd36e,#8ef0d2,#9fb8ff);box-shadow:3px 4px 0 #17161c;transform:translate(-1px,-2px)}
+.j-admin:hover .j-admin-txt,.j-admin:focus-visible .j-admin-txt{max-width:76px;opacity:1}
+.j-admin:hover .j-admin-arrow,.j-admin:focus-visible .j-admin-arrow{max-width:16px;opacity:1}
+.j-admin:hover .j-admin-ico,.j-admin:focus-visible .j-admin-ico{transform:rotate(-12deg)}
+.j-admin:active{transform:translate(1px,1px);box-shadow:1px 1px 0 #17161c}
+
+/* ===== 摘要：整句截断后取消两行硬裁，避免半句话 ===== */
+.j-summary,.work-info p{display:block;-webkit-line-clamp:unset;overflow:visible}
+.j-admin:hover,.j-admin:focus-visible{width:176px}
+.j-admin:hover .j-admin-txt,.j-admin:focus-visible .j-admin-txt{max-width:96px}

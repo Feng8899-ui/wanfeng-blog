@@ -600,3 +600,24 @@ html[data-theme="paper"] .home-grid .card:hover { box-shadow: var(--shadow-lg); 
   .home-grid .card:hover,
   .home-grid .searchbar:hover { transform: none; }
 }
+
+/* ---------- 技术栈（主页皮肤）：再放大一点 ---------- */
+.home-grid .skill-grid { gap: 16px 8px; }
+.home-grid .skill-icon { width: 40px; height: 40px; border-radius: 12px; }
+.home-grid .skill-item { font-size: 11px; }
+.home-grid .skill-name { font-size: 11px; font-weight: 700; }
+.home-grid .skill-foot { font-size: 9.5px; }
+
+/* ---------- 标签云：折叠按钮 ---------- */
+.home-grid .tag-more {
+  color: #16151a;
+  font-weight: 700;
+  font-size: 10px;
+  background: #fff;
+  border: 1.5px solid #16151a;
+  border-radius: 999px;
+  padding: 5px 11px;
+  box-shadow: var(--shadow-sm);
+  transition: transform .18s cubic-bezier(.34, 1.56, .64, 1), background .18s;
+}
+.home-grid .tag-more:hover { background: var(--c-lemon, #ffe66d); transform: translate(-1px, -2px); }
