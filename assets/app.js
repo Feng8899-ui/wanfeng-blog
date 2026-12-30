@@ -2142,6 +2142,425 @@
   }
 
   /* 「写作后台」入口默认隐藏：只有这台浏览器里保存过 GitHub 令牌、或正在访问 #/admin 时才显示 */
+  /* ---------------- 站宠：晚风企鹅（养成模式，状态存 localStorage） ---------------- */
+
+  const PET_KEY = "wx-pet-v1";
+  const PET_W = 84;
+  const PET_LEVELS = [
+    { min: 0, name: "初次见面" },
+    { min: 8, name: "有点眼熟" },
+    { min: 24, name: "相处不错" },
+    { min: 60, name: "好搭档" },
+    { min: 120, name: "形影不离" }
+  ];
+  const PET_LINES = {
+    hello: ["又见面啦，今天的晚风不错。", "晚上好，今天写了什么？", "咕噜咕噜，我在这儿呢。"],
+    idle: ["有点无聊…陪我说说话？", "晚风把我吹困了…", "你最近来得很勤嘛。"],
+    pat: ["嘿嘿，再摸摸。", "舒服~", "头发都被你摸乱了。"],
+    feed: ["小鱼干！谢谢你。", "唔姆唔姆，好吃。", "吃饱了才有力气陪你熬夜。"],
+    full: ["吃不下了，肚子圆滚滚的。", "已经饱啦，小鱼干留着明天吃。"],
+    sleep: ["晚安…Zzz", "那我先眯一会儿。"],
+    wake: ["睡饱啦，精神多了！", "唔…天亮了吗？"]
+  };
+  let pet = null, petEl = null, petPanelOpen = false, petDrag = null, petSayTimer = 0, petTipTimer = 0;
+  let petAnimTimers = {}, petTickId = 0, petAdmin = false, petLastSay = 0;
+
+  function petRand(list) { return list[Math.floor(Math.random() * list.length)]; }
+  function petClamp(n) { return Math.max(0, Math.min(100, n)); }
+
+  function petDefaults() {
+    return {
+      name: "晚风企鹅", hunger: 80, mood: 75, intimacy: 0, sleeping: false, hidden: false,
+      x: null, y: null, last: Date.now(), lastFeed: 0, lastTouch: 0, lastAct: Date.now()
+    };
+  }
+
+  function petLoad() {
+    const base = petDefaults();
+    try {
+      const raw = localStorage.getItem(PET_KEY);
+      if (raw) {
+        const p = JSON.parse(raw) || {};
+        Object.keys(base).forEach((k) => {
+          if (p[k] === undefined || p[k] === null) return;
+          base[k] = typeof base[k] === "number" ? Number(p[k]) : p[k];
+        });
+        base.hunger = petClamp(base.hunger || 0);
+        base.mood = petClamp(base.mood || 0);
+        base.intimacy = Math.max(0, base.intimacy || 0);
+        base.sleeping = !!base.sleeping;
+        base.hidden = !!base.hidden;
+        if (typeof base.x !== "number" || typeof base.y !== "number") { base.x = null; base.y = null; }
+      }
+    } catch (e) {}
+    pet = base;
+    petDecay(Date.now());
+    return pet;
+  }
+
+  function petSave() {
+    if (!pet) return;
+    try { localStorage.setItem(PET_KEY, JSON.stringify(pet)); } catch (e) {}
+  }
+
+  // 时间衰减：清醒时 饱食 -6/时、心情 -3/时（饿了 -10/时）；睡觉时 饱食 -2/时、心情 +5/时
+  function petDecay(now) {
+    if (!pet) return;
+    const dt = (now - (pet.last || now)) / 3600000;
+    if (dt <= 0.002) { pet.last = now; return; }
+    if (pet.sleeping) {
+      pet.hunger = petClamp(pet.hunger - 2 * dt);
+      pet.mood = petClamp(pet.mood + 5 * dt);
+    } else {
+      pet.hunger = petClamp(pet.hunger - 6 * dt);
+      pet.mood = petClamp(pet.mood - (pet.hunger <= 20 ? 10 : 3) * dt);
+    }
+    pet.last = now;
+  }
+
+  function petLevel() {
+    let lv = PET_LEVELS[0], next = null;
+    for (let i = 0; i < PET_LEVELS.length; i++) {
+      if (pet.intimacy >= PET_LEVELS[i].min) { lv = PET_LEVELS[i]; next = PET_LEVELS[i + 1] || null; }
+    }
+    return { name: lv.name, next: next };
+  }
+
+  function petSvgHTML() {
+    return `<svg class="pet-svg" viewBox="0 0 100 108" aria-hidden="true">
+      <ellipse class="pet-shadow" cx="50" cy="104" rx="24" ry="4"/>
+      <g class="pet-body">
+        <g transform="rotate(12 17 68)"><ellipse class="pet-fill-dark" cx="17" cy="68" rx="8" ry="15"/></g>
+        <g transform="rotate(-12 83 68)"><ellipse class="pet-fill-dark" cx="83" cy="68" rx="8" ry="15"/></g>
+        <path class="pet-fill-dark" d="M50 8c20 0 32 20 32 46 0 26-12 44-32 44S18 80 18 54C18 28 30 8 50 8Z"/>
+        <ellipse class="pet-fill-cream" cx="50" cy="64" rx="21" ry="30"/>
+        <ellipse class="pet-fill-orange" cx="36" cy="101" rx="9" ry="4.5"/>
+        <ellipse class="pet-fill-orange" cx="64" cy="101" rx="9" ry="4.5"/>
+        <circle class="pet-fill-pink" cx="33.5" cy="60" r="4.5"/>
+        <circle class="pet-fill-pink" cx="66.5" cy="60" r="4.5"/>
+        <path class="pet-fill-orange" d="M50 55l7.5 6.5L50 68l-7.5-6.5z"/>
+        <g class="pet-eyes">
+          <g class="pet-eye-open">
+            <circle class="pet-fill-dark" cx="41" cy="47" r="4.6"/>
+            <circle class="pet-fill-dark" cx="59" cy="47" r="4.6"/>
+            <circle class="pet-fill-white" cx="42.6" cy="45.3" r="1.5"/>
+            <circle class="pet-fill-white" cx="60.6" cy="45.3" r="1.5"/>
+          </g>
+          <g class="pet-eye-happy">
+            <path class="pet-line" d="M36 49c2-4.2 8-4.2 10 0"/>
+            <path class="pet-line" d="M54 49c2-4.2 8-4.2 10 0"/>
+          </g>
+          <g class="pet-eye-close">
+            <path class="pet-line" d="M36 47c2 3.6 8 3.6 10 0"/>
+            <path class="pet-line" d="M54 47c2 3.6 8 3.6 10 0"/>
+          </g>
+        </g>
+      </g>
+    </svg>`;
+  }
+
+  function petHTML() {
+    return `<div class="pet-bubble" id="petBubble" hidden></div>
+      <div class="pet-card" id="petCard" hidden>
+        <div class="pet-card-head"><b>晚风企鹅</b><span id="petLevel">初次见面</span></div>
+        <div class="pet-bar hunger"><span>饱食</span><i><em id="petHunger"></em></i><b id="petHungerNum">80</b></div>
+        <div class="pet-bar mood"><span>心情</span><i><em id="petMood"></em></i><b id="petMoodNum">75</b></div>
+        <div class="pet-bar love"><span>亲密</span><i><em id="petLove"></em></i><b id="petLoveNum">0</b></div>
+        <div class="pet-acts">
+          <button type="button" data-pet-act="feed">喂小鱼</button>
+          <button type="button" data-pet-act="touch">摸摸头</button>
+          <button type="button" data-pet-act="sleep" id="petSleepBtn">睡觉</button>
+        </div>
+        <div class="pet-tip" id="petTip">点企鹅看状态 · 拖动可换位置</div>
+      </div>
+      <div class="pet-stage" id="petStage" role="button" tabindex="0" aria-label="晚风企鹅，点一下看状态">${petSvgHTML()}</div>
+      <button type="button" class="pet-mini" data-pet-act="hide" title="先把它藏起来" aria-label="收起企鹅">×</button>
+      <button type="button" class="pet-restore" data-pet-act="restore" aria-label="叫企鹅回来">看看企鹅</button>
+      <span class="pet-zzz" aria-hidden="true">z z</span>`;
+  }
+
+  function petRender() {
+    if (!petEl || !pet) return;
+    petEl.classList.toggle("is-sleep", !!pet.sleeping);
+    petEl.classList.toggle("is-hidden", !!pet.hidden);
+    const card = petEl.querySelector("#petCard");
+    if (card) card.hidden = !petPanelOpen;
+    const h = Math.round(pet.hunger), m = Math.round(pet.mood), iv = Math.round(pet.intimacy);
+    const setTxt = (id, v) => { const el = petEl.querySelector("#" + id); if (el) el.textContent = v; };
+    const setBar = (id, v) => { const el = petEl.querySelector("#" + id); if (el) el.style.width = Math.max(0, Math.min(100, v)) + "%"; };
+    setBar("petHunger", h); setBar("petMood", m); setBar("petLove", iv / 1.2);
+    setTxt("petHungerNum", h); setTxt("petMoodNum", m); setTxt("petLoveNum", iv);
+    const lv = petLevel();
+    setTxt("petLevel", lv.name);
+    const sb = petEl.querySelector("#petSleepBtn");
+    if (sb) sb.textContent = pet.sleeping ? "叫醒" : "睡觉";
+    const tip = petEl.querySelector("#petTip");
+    if (tip && !tip.classList.contains("is-flash")) {
+      tip.textContent = lv.next
+        ? "再亲密 " + Math.max(1, lv.next.min - iv) + " 点，升级「" + lv.next.name + "」"
+        : "已经形影不离啦，随便聊聊吧";
+    }
+  }
+
+  function petSay(text, ms) {
+    if (!petEl || !pet || pet.hidden || petAdmin || petPanelOpen) return;
+    const b = petEl.querySelector("#petBubble");
+    if (!b) return;
+    b.textContent = text;
+    b.hidden = false;
+    petLastSay = Date.now();
+    clearTimeout(petSayTimer);
+    petSayTimer = setTimeout(() => { b.hidden = true; }, ms || 3600);
+  }
+
+  // 面板开着时，反馈写到面板底部那行提示里
+  function petRespond(text, ms) {
+    if (!petEl) return;
+    if (petPanelOpen) {
+      const tip = petEl.querySelector("#petTip");
+      if (!tip) return;
+      tip.textContent = text;
+      tip.classList.add("is-flash");
+      clearTimeout(petTipTimer);
+      petTipTimer = setTimeout(() => {
+        if (!tip) return;
+        tip.classList.remove("is-flash");
+        petRender();
+      }, ms || 2800);
+      return;
+    }
+    petSay(text, ms);
+  }
+
+  function petAnim(cls, ms) {
+    if (!petEl) return;
+    petEl.classList.remove(cls);
+    void petEl.offsetWidth;
+    petEl.classList.add(cls);
+    clearTimeout(petAnimTimers[cls]);
+    petAnimTimers[cls] = setTimeout(() => { if (petEl) petEl.classList.remove(cls); }, ms || 1200);
+  }
+
+  function petHeart() {
+    if (!petEl) return;
+    const s = document.createElement("span");
+    s.className = "pet-heart";
+    s.textContent = "♥";
+    s.style.left = (28 + Math.random() * 44) + "%";
+    petEl.appendChild(s);
+    setTimeout(() => { if (s.parentNode) s.parentNode.removeChild(s); }, 1100);
+  }
+
+  function petAct(kind) {
+    if (!pet) return;
+    const now = Date.now();
+    pet.lastAct = now;
+    if (kind === "feed") {
+      if (pet.sleeping) {
+        pet.sleeping = false;
+        petRespond("唔…被香味叫醒了。");
+        petAnim("is-happy");
+      } else if (now - pet.lastFeed < 12000) {
+        petRespond("刚吃过，歇一会儿再喂。");
+      } else if (pet.hunger >= 96) {
+        petRespond(petRand(PET_LINES.full));
+      } else {
+        pet.hunger = petClamp(pet.hunger + 20);
+        pet.mood = petClamp(pet.mood + 4);
+        pet.intimacy += 2;
+        pet.lastFeed = now;
+        petAnim("is-happy");
+        petRespond(petRand(PET_LINES.feed));
+      }
+    } else if (kind === "touch") {
+      if (pet.sleeping) {
+        pet.sleeping = false;
+        pet.mood = petClamp(pet.mood + 3);
+        pet.intimacy += 1;
+        petAnim("is-happy");
+        petRespond("被摸醒啦。");
+      } else if (now - pet.lastTouch >= 1200) {
+        pet.mood = petClamp(pet.mood + 6);
+        pet.intimacy += 1;
+        pet.lastTouch = now;
+        petAnim("is-happy");
+        petHeart();
+        petRespond(petRand(PET_LINES.pat));
+      }
+    } else if (kind === "sleep") {
+      pet.sleeping = !pet.sleeping;
+      if (pet.sleeping) {
+        petRespond(petRand(PET_LINES.sleep), 3200);
+      } else {
+        pet.mood = petClamp(pet.mood + 2);
+        pet.intimacy += 1;
+        petRespond(petRand(PET_LINES.wake));
+      }
+    } else if (kind === "hide") {
+      pet.hidden = true;
+      petPanelOpen = false;
+      const b = petEl.querySelector("#petBubble");
+      if (b) b.hidden = true;
+      petSave();
+      petRender();
+      return;
+    } else if (kind === "restore") {
+      pet.hidden = false;
+      petSave();
+      petRender();
+      petSay("我回来啦！", 2600);
+      return;
+    }
+    petSave();
+    petRender();
+  }
+
+  function petGreeting() {
+    const h = new Date().getHours();
+    if (pet.sleeping) return "Zzz…（在睡觉）";
+    if (pet.hunger < 25) return "肚子咕咕叫了…有小鱼干吗？";
+    if (pet.mood < 30) return "有点无聊，摸摸我吧。";
+    if (h >= 23 || h < 5) return "这么晚了还没睡？我也陪着。";
+    if (h >= 17) return "晚风起来了，晚上好。";
+    if (h >= 11) return "下午好，今天写了什么？";
+    return petRand(PET_LINES.hello);
+  }
+
+  function petSetPanel(open) {
+    petPanelOpen = !!open;
+    if (!petEl) return;
+    if (petPanelOpen) {
+      const b = petEl.querySelector("#petBubble");
+      if (b) b.hidden = true;
+    }
+    petRender();
+  }
+
+  function petClampPos(x, y) {
+    const w = window.innerWidth, h = window.innerHeight;
+    return { x: Math.max(6, Math.min(w - PET_W - 6, x)), y: Math.max(6, Math.min(h - 96, y)) };
+  }
+
+  function petPlace(x, y) {
+    const p = petClampPos(x, y);
+    petEl.style.left = p.x + "px";
+    petEl.style.top = p.y + "px";
+    petEl.classList.toggle("pet-flip", p.x > window.innerWidth - 330);
+    return p;
+  }
+
+  function petApplyPos() {
+    if (!petEl || !pet) return;
+    let x = pet.x, y = pet.y;
+    if (x == null || y == null) { x = window.innerWidth - PET_W - 20; y = window.innerHeight - 122; }
+    const p = petPlace(x, y);
+    if (pet.x != null) { pet.x = p.x; pet.y = p.y; }
+  }
+
+  function petMove(x, y) {
+    const p = petPlace(x, y);
+    pet.x = p.x;
+    pet.y = p.y;
+  }
+
+  function petBind() {
+    if (!petEl) return;
+    const stage = petEl.querySelector("#petStage");
+    petEl.addEventListener("click", (e) => {
+      const b = e.target && e.target.closest ? e.target.closest("[data-pet-act]") : null;
+      if (!b) return;
+      e.preventDefault();
+      petAct(b.dataset.petAct);
+    });
+    if (stage) {
+      stage.addEventListener("pointerdown", (ev) => {
+        if (ev.pointerType === "mouse" && ev.button !== 0) return;
+        const r = petEl.getBoundingClientRect();
+        petDrag = { id: ev.pointerId, sx: ev.clientX, sy: ev.clientY, ox: r.left, oy: r.top, moved: false };
+        try { stage.setPointerCapture(ev.pointerId); } catch (e) {}
+      });
+      stage.addEventListener("pointermove", (ev) => {
+        if (!petDrag || petDrag.id !== ev.pointerId) return;
+        const dx = ev.clientX - petDrag.sx, dy = ev.clientY - petDrag.sy;
+        if (!petDrag.moved && Math.abs(dx) + Math.abs(dy) < 7) return;
+        if (!petDrag.moved) { petDrag.moved = true; petEl.classList.add("is-drag"); }
+        petMove(petDrag.ox + dx, petDrag.oy + dy);
+      });
+      const finish = (ev) => {
+        if (!petDrag || (ev && ev.pointerId !== petDrag.id)) return;
+        const moved = petDrag.moved;
+        petDrag = null;
+        petEl.classList.remove("is-drag");
+        if (moved) petSave();
+        else if (ev && ev.type === "pointerup") petSetPanel(!petPanelOpen);
+      };
+      stage.addEventListener("pointerup", finish);
+      stage.addEventListener("pointercancel", finish);
+      stage.addEventListener("keydown", (ev) => {
+        if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); petSetPanel(!petPanelOpen); }
+      });
+    }
+    document.addEventListener("click", (e) => {
+      if (!petPanelOpen) return;
+      if (e.target && e.target.closest && e.target.closest("#petWrap")) return;
+      petSetPanel(false);
+    });
+    let raf = 0, lx = 0, ly = 0;
+    document.addEventListener("pointermove", (e) => {
+      if (!petEl || !pet || pet.sleeping || pet.hidden || petAdmin) return;
+      lx = e.clientX; ly = e.clientY;
+      if (raf) return;
+      raf = requestAnimationFrame(() => {
+        raf = 0;
+        if (!petEl || !pet || pet.sleeping || pet.hidden || petAdmin) return;
+        const eyes = petEl.querySelector(".pet-eyes");
+        if (!eyes) return;
+        const r = petEl.getBoundingClientRect();
+        const cx = r.left + r.width / 2, cy = r.top + r.height * 0.42;
+        const dx = Math.max(-1, Math.min(1, (lx - cx) / 90));
+        const dy = Math.max(-1, Math.min(1, (ly - cy) / 90));
+        eyes.style.transform = "translate(" + (dx * 2.4).toFixed(2) + "px," + (dy * 1.8).toFixed(2) + "px)";
+      });
+    }, { passive: true });
+    window.addEventListener("resize", () => { if (petEl) petApplyPos(); });
+    window.addEventListener("visibilitychange", () => {
+      if (document.hidden || !pet) return;
+      petDecay(Date.now());
+      petSave();
+      petRender();
+    });
+  }
+
+  function petRoute(hash) {
+    petAdmin = /^admin/.test(hash || "");
+    if (petEl) petEl.style.display = petAdmin ? "none" : "";
+  }
+
+  function initPet() {
+    if (petEl || typeof document === "undefined") return;
+    petLoad();
+    petEl = document.createElement("div");
+    petEl.id = "petWrap";
+    petEl.className = "pet-wrap";
+    petEl.innerHTML = petHTML();
+    document.body.appendChild(petEl);
+    petBind();
+    petApplyPos();
+    petRender();
+    petRoute(location.hash.replace(/^#\/?/, ""));
+    setTimeout(() => { if (pet && !pet.hidden && !petAdmin) petSay(petGreeting(), 4200); }, 900);
+    clearInterval(petTickId);
+    petTickId = setInterval(() => {
+      if (!pet || document.hidden) return;
+      petDecay(Date.now());
+      petSave();
+      petRender();
+      const idle = Date.now() - (pet.lastAct || 0) > 25 * 60000;
+      const quiet = Date.now() - petLastSay > 8 * 60000;
+      if (idle && quiet && !pet.hidden && !petAdmin && Math.random() < 0.35) petSay(petRand(PET_LINES.idle), 3800);
+    }, 45000);
+  }
+
   function syncAdminLink() {
     const a = document.querySelector(".footer-link");
     if (!a) return;
@@ -2154,6 +2573,7 @@
     const hash = location.hash.replace(/^#\/?/, "");
     cleanupConcertMap();
     syncAdminLink();
+    petRoute(hash);
     if (!hash) { home(); setActive("home"); }
     else if (hash === "archive") { archive(); setActive("archive"); }
     else if (hash === "notes") { notes(); setActive("notes"); }
@@ -2257,5 +2677,6 @@
     }
   })();
   window.addEventListener("hashchange", route);
+  initPet();
   route();
 })();
