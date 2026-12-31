@@ -2104,7 +2104,7 @@
   }
 
   /* 「写作后台」入口默认隐藏：只有这台浏览器里保存过 GitHub 令牌、或正在访问 #/admin 时才显示 */
-  /* ---------------- 站宠：晚风企鹅（养成模式，状态存 localStorage） ---------------- */
+  /* ---------------- 站宠：怪盗猫（原创橘猫 + 白色礼帽/单片眼镜/披风，养成模式，状态存 localStorage） ---------------- */
 
   const PET_KEY = "wx-pet-v1";
   const PET_W = 84;
@@ -2116,12 +2116,12 @@
     { min: 120, name: "形影不离" }
   ];
   const PET_LINES = {
-    hello: ["又见面啦，今天的晚风不错。", "晚上好，今天写了什么？", "咕噜咕噜，我在这儿呢。"],
-    idle: ["有点无聊…陪我说说话？", "晚风把我吹困了…", "你最近来得很勤嘛。"],
-    pat: ["嘿嘿，再摸摸。", "舒服~", "头发都被你摸乱了。"],
-    feed: ["小鱼干！谢谢你。", "唔姆唔姆，好吃。", "吃饱了才有力气陪你熬夜。"],
-    full: ["吃不下了，肚子圆滚滚的。", "已经饱啦，小鱼干留着明天吃。"],
-    sleep: ["晚安…Zzz", "那我先眯一会儿。"],
+    hello: ["怪盗猫登场——今晚来偷你的小鱼干。", "又见面啦，今天的晚风不错。", "晚上好，今天写了什么？", "礼帽戴好，我在这儿呢。"],
+    idle: ["有点无聊…要不要看我变个戏法？", "晚风把我吹困了…", "你最近来得很勤嘛，是想我了？"],
+    pat: ["嘿嘿，再摸摸。", "礼帽要被你摸歪啦。", "舒服~", "只许你一个人摸我的头。"],
+    feed: ["小鱼干！谢谢你。", "唔姆唔姆，怪盗也是要吃饭的。", "吃饱了才有力气陪你熬夜。"],
+    full: ["吃不下了，披风都要撑开了。", "已经饱啦，小鱼干留着明天偷。"],
+    sleep: ["晚安…Zzz（礼帽盖好）", "那我先眯一会儿，有情况叫我。"],
     wake: ["睡饱啦，精神多了！", "唔…天亮了吗？"]
   };
   let pet = null, petEl = null, petPanelOpen = false, petDrag = null, petSayTimer = 0, petTipTimer = 0;
@@ -2132,7 +2132,7 @@
 
   function petDefaults() {
     return {
-      name: "晚风企鹅", hunger: 80, mood: 75, intimacy: 0, sleeping: false, hidden: false,
+      name: "怪盗猫", hunger: 80, mood: 75, intimacy: 0, sleeping: false, hidden: false,
       x: null, y: null, last: Date.now(), lastFeed: 0, lastTouch: 0, lastAct: Date.now()
     };
   }
@@ -2189,34 +2189,57 @@
   }
 
   function petSvgHTML() {
+    // 怪盗猫（原创角色：橘猫 + 白色礼帽 / 单片眼镜 / 披风 / 领结，怪盗绅士风）。
+    // 想换角色只改这个函数：保持 .pet-body / .pet-eyes / .pet-eye-open|-happy|-close 这些类名即可沿用全部动画与交互。
     return `<svg class="pet-svg" viewBox="0 0 100 108" aria-hidden="true">
-      <ellipse class="pet-shadow" cx="50" cy="104" rx="24" ry="4"/>
+      <ellipse class="pet-shadow" cx="50" cy="104" rx="26" ry="4"/>
       <g class="pet-body">
-        <g transform="rotate(12 17 68)"><ellipse class="pet-fill-dark" cx="17" cy="68" rx="8" ry="15"/></g>
-        <g transform="rotate(-12 83 68)"><ellipse class="pet-fill-dark" cx="83" cy="68" rx="8" ry="15"/></g>
-        <path class="pet-fill-dark" d="M50 8c20 0 32 20 32 46 0 26-12 44-32 44S18 80 18 54C18 28 30 8 50 8Z"/>
-        <ellipse class="pet-fill-cream" cx="50" cy="64" rx="21" ry="30"/>
-        <ellipse class="pet-fill-orange" cx="36" cy="101" rx="9" ry="4.5"/>
-        <ellipse class="pet-fill-orange" cx="64" cy="101" rx="9" ry="4.5"/>
-        <circle class="pet-fill-pink" cx="33.5" cy="60" r="4.5"/>
-        <circle class="pet-fill-pink" cx="66.5" cy="60" r="4.5"/>
-        <path class="pet-fill-orange" d="M50 55l7.5 6.5L50 68l-7.5-6.5z"/>
+        <path class="pet-white" d="M37 56 C24 60 12 74 8 91 C20 91 30 88 37 83 Z"/>
+        <path class="pet-white" d="M63 56 C76 60 88 74 92 91 C80 91 70 88 63 83 Z"/>
+        <path class="pet-blue" d="M36 59 C27 64 18 76 14.6 87 C24 86 31 83 36 80 Z"/>
+        <path class="pet-blue" d="M64 59 C73 64 82 76 85.4 87 C76 86 69 83 64 80 Z"/>
+        <path class="pet-white" d="M50 52 C63 52 69 62 69 78 C69 92 61 99 50 99 C39 99 31 92 31 78 C31 62 37 52 50 52 Z"/>
+        <path class="pet-blue" d="M42 56 L58 56 L50 76 Z"/>
+        <path class="pet-red" d="M50 59 L42 55 L42 63 Z"/>
+        <path class="pet-red" d="M50 59 L58 55 L58 63 Z"/>
+        <circle class="pet-gold" cx="50" cy="59" r="2.2"/>
+        <circle class="pet-gold" cx="50" cy="82" r="2"/>
+        <circle class="pet-gold" cx="50" cy="90" r="2"/>
+        <ellipse class="pet-cat" cx="39" cy="100" rx="8.5" ry="4.5"/>
+        <ellipse class="pet-cat" cx="61" cy="100" rx="8.5" ry="4.5"/>
+        <path class="pet-cat" d="M29 30 L25 8 L46 21 Z"/>
+        <path class="pet-cat" d="M71 30 L75 8 L54 21 Z"/>
+        <path class="pet-pinkear" d="M32 25 L30.5 14 L41 20 Z"/>
+        <path class="pet-pinkear" d="M68 25 L69.5 14 L59 20 Z"/>
+        <circle class="pet-cat" cx="50" cy="40" r="23"/>
+        <ellipse class="pet-cream" cx="50" cy="49" rx="11" ry="7.5"/>
+        <ellipse class="pet-fill-pink" cx="32" cy="46" rx="4.2" ry="2.6"/>
+        <ellipse class="pet-fill-pink" cx="68" cy="46" rx="4.2" ry="2.6"/>
         <g class="pet-eyes">
           <g class="pet-eye-open">
-            <circle class="pet-fill-dark" cx="41" cy="47" r="4.6"/>
-            <circle class="pet-fill-dark" cx="59" cy="47" r="4.6"/>
-            <circle class="pet-fill-white" cx="42.6" cy="45.3" r="1.5"/>
-            <circle class="pet-fill-white" cx="60.6" cy="45.3" r="1.5"/>
+            <circle class="pet-fill-dark" cx="41" cy="39" r="4.2"/>
+            <circle class="pet-fill-dark" cx="59" cy="39" r="4.2"/>
+            <circle class="pet-fill-white" cx="42.5" cy="37.5" r="1.4"/>
+            <circle class="pet-fill-white" cx="60.5" cy="37.5" r="1.4"/>
           </g>
           <g class="pet-eye-happy">
-            <path class="pet-line" d="M36 49c2-4.2 8-4.2 10 0"/>
-            <path class="pet-line" d="M54 49c2-4.2 8-4.2 10 0"/>
+            <path class="pet-line" d="M36 41 c2-4 8-4 10 0"/>
+            <path class="pet-line" d="M54 41 c2-4 8-4 10 0"/>
           </g>
           <g class="pet-eye-close">
-            <path class="pet-line" d="M36 47c2 3.6 8 3.6 10 0"/>
-            <path class="pet-line" d="M54 47c2 3.6 8 3.6 10 0"/>
+            <path class="pet-line" d="M36 39 c2 3.6 8 3.6 10 0"/>
+            <path class="pet-line" d="M54 39 c2 3.6 8 3.6 10 0"/>
           </g>
         </g>
+        <circle class="pet-monocle" cx="59" cy="39" r="8.6"/>
+        <path class="pet-monocle-line" d="M66 42 C73 48 74 56 70 64"/>
+        <path class="pet-nose" d="M47 46 h6 l-3 4 z"/>
+        <path class="pet-line" d="M50 50 c-1.5 2.5 -4 2.5 -5.5 1 M50 50 c1.5 2.5 4 2.5 5.5 1"/>
+        <path class="pet-whisker" d="M24 44 l8 2 M24 50 l8 -1 M76 44 l-8 2 M76 50 l-8 -1"/>
+        <ellipse class="pet-white" cx="50" cy="22" rx="26" ry="5.6"/>
+        <path class="pet-white" d="M36 21 L38 5 C43 2 57 2 62 5 L64 21 Z"/>
+        <path class="pet-blue" d="M35.5 16 C44 19 56 19 64.5 16 L65 20.6 C56 23.6 44 23.6 35 20.6 Z"/>
+        <path class="pet-spade" d="M50 6 c-2.6 2.8 -4.6 4.2 -2.6 6 c1.2 1 2.2 0.3 2.2 0.3 l0 1.9 h0.9 l0 -1.9 c0 0 1 0.7 2.2 -0.3 c2 -1.8 0 -3.2 -2.7 -6 Z"/>
       </g>
     </svg>`;
   }
@@ -2224,7 +2247,7 @@
   function petHTML() {
     return `<div class="pet-bubble" id="petBubble" hidden></div>
       <div class="pet-card" id="petCard" hidden>
-        <div class="pet-card-head"><b>晚风企鹅</b><span id="petLevel">初次见面</span></div>
+        <div class="pet-card-head"><b>怪盗猫</b><span id="petLevel">初次见面</span></div>
         <div class="pet-bar hunger"><span>饱食</span><i><em id="petHunger"></em></i><b id="petHungerNum">80</b></div>
         <div class="pet-bar mood"><span>心情</span><i><em id="petMood"></em></i><b id="petMoodNum">75</b></div>
         <div class="pet-bar love"><span>亲密</span><i><em id="petLove"></em></i><b id="petLoveNum">0</b></div>
@@ -2233,11 +2256,11 @@
           <button type="button" data-pet-act="touch">摸摸头</button>
           <button type="button" data-pet-act="sleep" id="petSleepBtn">睡觉</button>
         </div>
-        <div class="pet-tip" id="petTip">点企鹅看状态 · 拖动可换位置</div>
+        <div class="pet-tip" id="petTip">点怪盗猫看状态 · 拖动可换位置</div>
       </div>
-      <div class="pet-stage" id="petStage" role="button" tabindex="0" aria-label="晚风企鹅，点一下看状态">${petSvgHTML()}</div>
-      <button type="button" class="pet-mini" data-pet-act="hide" title="先把它藏起来" aria-label="收起企鹅">×</button>
-      <button type="button" class="pet-restore" data-pet-act="restore" aria-label="叫企鹅回来">看看企鹅</button>
+      <div class="pet-stage" id="petStage" role="button" tabindex="0" aria-label="怪盗猫，点一下看状态">${petSvgHTML()}</div>
+      <button type="button" class="pet-mini" data-pet-act="hide" title="先把它藏起来" aria-label="收起怪盗猫">×</button>
+      <button type="button" class="pet-restore" data-pet-act="restore" aria-label="叫怪盗猫回来">看看怪盗猫</button>
       <span class="pet-zzz" aria-hidden="true">z z</span>`;
   }
 
