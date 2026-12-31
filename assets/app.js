@@ -706,9 +706,6 @@
 
   function home() {
     const visible = POSTS.slice(0, 11);
-    const playlist = getPlaylist();
-    const startIdx = Math.max(0, playlist.findIndex((s) => s.title === TRACK.title && s.artist === TRACK.artist));
-    const now = playlist[startIdx] || playlist[0];
     app.innerHTML = `<div class="home-grid">
       <aside class="col col-left">
         <section class="card tone-pink skin-polaroid">
@@ -726,22 +723,7 @@
             <a href="#" aria-label="订阅" title="订阅">${ICONS.rss}</a>
           </div>
         </section>
-        <section class="card tone-blue skin-deck">
-          <div class="now-label"><span>NOW PLAYING</span><span class="now-collection" id="nowCollection" title="播放列表">${esc(collectionLabel(playlist))}</span></div>
-          <div class="now-body">
-            <div class="now-cover"><svg viewBox="0 0 44 44" width="44" height="44"><rect width="44" height="44" fill="#2d3b4a"/><circle cx="22" cy="22" r="12" fill="#e8dcc8" opacity=".9"/><path d="M8 34c8-6 20-6 28 0" stroke="#b9c6d4" stroke-width="2" fill="none"/></svg></div>
-            <div class="now-meta"><span class="now-song" id="nowSong">${esc(now.title)}</span><span class="now-artist" id="nowArtist">${esc(now.artist)}</span></div>
-          </div>
-          <div class="progress"><i id="progressFill" style="width:0%"></i></div>
-          <div class="player-row"><span id="curTime">0:00</span><span class="player-btns">
-            <button id="prevBtn" aria-label="上一首">${icon('<path d="M18 5v14L7 12z"/><path d="M5 5v14"/>', 13)}</button>
-            <button class="play-btn" id="playBtn" aria-label="播放">${icon('<path d="M8 5v14L19 12z"/>', 14)}</button>
-            <button id="nextBtn" aria-label="下一首">${icon('<path d="M6 5v14l11-7z"/><path d="M19 5v14"/>', 13)}</button>
-          </span><span id="totalTime">${esc(now.total || "--:--")}</span></div>
-          <div class="player-hint" id="playerHint" hidden></div>
-          ${playlist.some((s) => /^assets\/audio\//.test(s.src || "")) ? `<div class="player-credit">音乐：Kevin MacLeod（<a href="https://incompetech.com/" target="_blank" rel="noopener">incompetech.com</a>）· <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a></div>` : ""}
-          <audio id="bgAudio"${now.src ? ` src="${esc(now.src)}"` : ""} preload="metadata"></audio>
-        </section>
+        <section class="card tone-blue skin-deck wf-player" id="wfPlayer" aria-label="音乐播放器"><div class="now-label"><span>NOW PLAYING</span></div></section>
         ${skillsCardHTML()}
         ${calendarHTML()}
         <section class="card card-star">
@@ -784,97 +766,10 @@
     app.querySelectorAll("[data-skill]").forEach((b) => b.addEventListener("click", () => {
       openSearch({ label: b.dataset.skill, terms: String(b.dataset.terms || "").split(/\s+/).filter(Boolean) });
     }));
-    bindPlayer();
+    if (window.WFPlayer && window.WFPlayer.mount) window.WFPlayer.mount(document.getElementById("wfPlayer"));
     initHomeConcertMap();
     initHomeTravelMap();
     initVisitStats();
-  }
-
-  function bindPlayer() {
-    const playlist = getPlaylist();
-    const songEl = document.getElementById("nowSong");
-    const artistEl = document.getElementById("nowArtist");
-    const playBtn = document.getElementById("playBtn");
-    const prevBtn = document.getElementById("prevBtn");
-    const nextBtn = document.getElementById("nextBtn");
-    const hint = document.getElementById("playerHint");
-    const fill = document.getElementById("progressFill");
-    const cur = document.getElementById("curTime");
-    const tot = document.getElementById("totalTime");
-    const audio = document.getElementById("bgAudio");
-    if (!songEl || !artistEl || !playBtn) return;
-    const ICON_PLAY = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 5v14L19 12z"/></svg>';
-    const ICON_PAUSE = '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M8 5v14M16 5v14"/></svg>';
-    const mmss = (s) => {
-      if (!isFinite(s)) return "0:00";
-      return Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
-    };
-    let idx = playlist.findIndex((s) => s.title === songEl.textContent && s.artist === artistEl.textContent);
-    if (idx < 0) idx = 0;
-    let hintTimer = null;
-    const showHint = (text) => {
-      if (!hint) return;
-      hint.textContent = text;
-      hint.hidden = false;
-      clearTimeout(hintTimer);
-      hintTimer = setTimeout(() => { hint.hidden = true; }, 3600);
-    };
-    const markPlay = () => { playBtn.innerHTML = ICON_PLAY; };
-    const renderSong = (i) => {
-      idx = ((i % playlist.length) + playlist.length) % playlist.length;
-      const s = playlist[idx];
-      songEl.textContent = s.title;
-      artistEl.textContent = s.artist;
-      tot.textContent = s.total || "--:--";
-      cur.textContent = "0:00";
-      fill.style.width = "0%";
-      if (hint) hint.hidden = true;
-      if (audio) {
-        audio.pause();
-        markPlay();
-        if (s.src) { audio.src = s.src; audio.load(); }
-        else { audio.removeAttribute("src"); audio.load(); }
-      }
-      playBtn.title = s.src ? "播放 " + s.title : "这首歌还没有上传音频文件";
-      playBtn.setAttribute("aria-label", "播放 " + s.title);
-    };
-    const initial = playlist[idx];
-    if (audio && initial.src && !audio.getAttribute("src")) audio.src = initial.src;
-    playBtn.title = initial.src ? "播放 " + initial.title : "这首歌还没有上传音频文件";
-    playBtn.setAttribute("aria-label", "播放 " + initial.title);
-    if (prevBtn) prevBtn.addEventListener("click", () => renderSong(idx - 1));
-    if (nextBtn) nextBtn.addEventListener("click", () => renderSong(idx + 1));
-    playBtn.addEventListener("click", () => {
-      const s = playlist[idx];
-      if (!audio || !s.src) {
-        showHint("《" + s.title + "》还没有上传音频文件，这里先展示歌单。");
-        return;
-      }
-      if (audio.paused) audio.play().catch(() => {});
-      else audio.pause();
-    });
-    if (!audio) return;
-    const nowCard = playBtn.closest(".card");
-    audio.addEventListener("play", () => { playBtn.innerHTML = ICON_PAUSE; if (nowCard) nowCard.classList.add("is-playing"); });
-    audio.addEventListener("pause", () => { playBtn.innerHTML = ICON_PLAY; if (nowCard) nowCard.classList.remove("is-playing"); });
-    audio.addEventListener("loadedmetadata", () => {
-      if (isFinite(audio.duration) && audio.duration > 0) tot.textContent = mmss(audio.duration);
-    });
-    audio.addEventListener("timeupdate", () => {
-      if (!audio.duration) return;
-      fill.style.width = (audio.currentTime / audio.duration * 100) + "%";
-      cur.textContent = mmss(audio.currentTime);
-    });
-    audio.addEventListener("ended", () => {
-      if (playlist.length > 1) {
-        renderSong(idx + 1);
-        if (playlist[idx].src) audio.play().catch(() => {});
-      } else {
-        markPlay();
-        fill.style.width = "0%";
-        cur.textContent = "0:00";
-      }
-    });
   }
 
   /* ---------------- 看过的演唱会地图 #/concerts ---------------- */

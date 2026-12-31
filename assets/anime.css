@@ -767,10 +767,11 @@ html[data-theme="paper"] .home-grid .card:hover { box-shadow: var(--shadow-lg); 
 .home-grid .card.skin-deck::after {
   content: "";
   position: absolute;
-  top: 42px;
-  right: -34px;
-  width: 66px;
-  height: 62px;
+  /* 播放器卡片加了音源切换 Tab 后，贴纸下移到唱片窗高度，避免盖住 QQ 音乐按钮 */
+  top: 102px;
+  right: -30px;
+  width: 60px;
+  height: 56px;
   background: url("data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20150%20140'%3E%3Cpath%20d='M22%2072%20a48%2048%200%200%201%2096%200'%20fill='none'%20stroke='%2316151a'%20stroke-width='15'%20stroke-linecap='round'/%3E%3Cpath%20d='M22%2072%20a48%2048%200%200%201%2096%200'%20fill='none'%20stroke='%23ffd426'%20stroke-width='6'%20stroke-linecap='round'/%3E%3Cellipse%20cx='70'%20cy='86'%20rx='42'%20ry='44'%20fill='%231e2748'%20stroke='%2316151a'%20stroke-width='6'/%3E%3Cellipse%20cx='70'%20cy='98'%20rx='25'%20ry='27'%20fill='%23fff'%20stroke='%2316151a'%20stroke-width='4'/%3E%3Ccircle%20cx='54'%20cy='74'%20r='5.5'%20fill='%2316151a'/%3E%3Ccircle%20cx='86'%20cy='74'%20r='5.5'%20fill='%2316151a'/%3E%3Ccircle%20cx='56'%20cy='72'%20r='1.8'%20fill='%23fff'/%3E%3Ccircle%20cx='88'%20cy='72'%20r='1.8'%20fill='%23fff'/%3E%3Cpath%20d='M62%2082%20q8%2010%2016%200%20q-8%205%20-16%200z'%20fill='%23ffb020'%20stroke='%2316151a'%20stroke-width='4'%20stroke-linejoin='round'/%3E%3Cellipse%20cx='44'%20cy='82'%20rx='7'%20ry='4.5'%20fill='%23ff9fb6'/%3E%3Cellipse%20cx='96'%20cy='82'%20rx='7'%20ry='4.5'%20fill='%23ff9fb6'/%3E%3Crect%20x='8'%20y='58'%20width='22'%20height='34'%20rx='11'%20fill='%23ff4d8d'%20stroke='%2316151a'%20stroke-width='6'/%3E%3Crect%20x='110'%20y='58'%20width='22'%20height='34'%20rx='11'%20fill='%23ff4d8d'%20stroke='%2316151a'%20stroke-width='6'/%3E%3Cg%20stroke='%2316151a'%20stroke-width='5'%20stroke-linejoin='round'%3E%3Cpath%20d='M122%2014%20v26'%20fill='none'%20stroke-linecap='round'/%3E%3Cpath%20d='M122%2014%20l18%20-7%20v11%20l-18%207z'%20fill='%23ffd426'/%3E%3Cellipse%20cx='115'%20cy='43'%20rx='9'%20ry='7'%20fill='%23ffd426'%20transform='rotate(-20%20115%2043)'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
   filter: drop-shadow(2.5px 0 0 #fff) drop-shadow(-2.5px 0 0 #fff) drop-shadow(0 2.5px 0 #fff) drop-shadow(0 -2.5px 0 #fff) drop-shadow(2px 4px 0 rgba(22,21,26,.38));
   animation: wf-bob 3.9s ease-in-out infinite;

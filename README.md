@@ -108,22 +108,36 @@ python -m http.server 8910
 - **保存后多久生效**：`index.html` 每次加载都会给 `assets/data.js` 带上时间戳（30 秒一档），保存后刷新一般 30–60 秒内就能看到，不需要等 10 分钟缓存，也不用强刷。
 - 不想要地图也可以只在后台填城市和场次，首页卡片、城市统计和时间线不需要地图 Key。
 
-## 首页音乐播放器与音频文件
+## 首页音乐播放器（本地音乐 / QQ 音乐 双模式）
 
-首页左上角的蓝色「NOW PLAYING」卡片既是歌单展示，也是播放器。每首歌能否出声，只取决于它在 `data.js` 的 `PLAYLIST` 里有没有 `src` 字段：
+首页左栏蓝色「NOW PLAYING」卡片由 `assets/player.js` + `assets/player.css` 渲染（`app.js` 的 `home()` 只放一个 `#wfPlayer` 容器并调用 `WFPlayer.mount()`），分两个音源 Tab。
 
-```js
-{ title: "Dreamy Flashback", artist: "Kevin MacLeod", total: "2:07", src: "assets/audio/dreamy-flashback.mp3" }
-```
+### 📁 本地音乐（不上传，只在本机浏览器里读）
 
-- **音频放哪**：站内音频统一放在 `assets/audio/`，用相对路径引用（`src: "assets/audio/xxx.mp3"`）；也可以填任意外链 `https://…`（需要对方允许跨域访问）。没有 `src` 的曲目只展示歌名，点播放会提示「还没有上传音频文件」。
-- **在后台加音频**：`#/admin` →「设置」→「正在听 · 歌单」，每首歌一张卡片，逐首填歌名 / 歌手 / 时长 / 音源。三个按钮：
-  - **站内音频**：列出仓库 `assets/audio/` 里已有的 MP3，点选即挂到这首曲子上（不重复上传）；
-  - **上传音频**：选本地 MP3，直接提交到 `assets/audio/`，成功后自动填好音源路径，并在时长为空时自动写入时长（单首上限 20MB，仅支持 MP3）；
-  - **试听**：用当前音源播一遍，确认能响再保存。
-  改完必须点最下方的「保存并发布」，歌单和 `TRACK` 一起写入 `data.js`，约 1 分钟后线上生效。
-- **播放器行为**：上一首 / 下一首按歌单循环切换；播完自动跳下一首（下一首没有音源则停下）；进度条与时间是播放时由 `loadedmetadata` / `timeupdate` 回填的，所以 `total` 留空也能显示真实时长。
-- **版权**：仓库是公开的，`assets/audio/*.mp3` 拿到 URL 就能下载，访问口令只加密 `data.js` 的文字内容，**不保护音频文件**。因此不要上传未获授权的商业录音；`assets/audio/` 里现成的 4 首是 Kevin MacLeod 的 CC BY 4.0 曲目，署名已写在 `assets/audio/CREDITS.md`，并在播放器卡片底部显示。
+- 点「📂 导入音乐」选一个文件夹（如 `D://music`）：Chrome / Edge 走原生目录选择 `showDirectoryPicker`，其他浏览器或非安全上下文退化到 `<input webkitdirectory>`。
+- 自动识别 `mp3 / wav / m4a / ogg / flac / aac`。MP3 解析 ID3v2 的 `TIT2 / TPE1 / TALB / APIC`（歌名 / 歌手 / 专辑 / 封面）：兼容声明成 ISO-8859-1 的 GBK 中文标签、UTF-16 BOM 标签；没有标签时退回文件名（`歌手 - 歌名` 常见，也会识别「长歌名-短歌手」的反向命名，如 `亲爱的，那不是爱情-张韶涵`）。时长用浏览器解码元数据得到。
+- 文件以 File 对象存进浏览器自己的 IndexedDB（`wf-music-lib`），**不会上传到任何服务器 / GitHub**；刷新后自动恢复，且无需再次授权。换浏览器、清站点数据或开无痕窗口时需要重新导入；「清空本地库」只清本机 IndexedDB。
+- 播放控制：随机、单曲循环、列表循环（`全部 → 单曲 → 顺序`循环切换）、上一首 / 下一首、点击进度条跳转。
+- 记忆：曲库顺序、当前曲目、每个文件的播放秒数存 `localStorage` 的 `wf-player-v1`；刷新后卡片显示「上次听到」的位置，点播放从那里接着放。
+- 音频元素 `#wfAudio` 挂在 `<body>` 上而不是首页里，所以切到文章 / 其他页面时不会中断播放；回到首页卡片自动重新挂载并同步进度。
+- 「☰ 播放列表」弹窗：浏览整个本地库、点击切歌、更换文件夹、清空本地库。
+
+### 🎵 QQ 音乐（歌单展示 + 官方跳转）
+
+- 歌单直接读 `data.js` 的 `PLAYLIST`（写作后台 →「设置」→「正在听 · 歌单」手动维护歌名 / 歌手 / 时长即可，本模式下 `src` 字段不再必须）。
+- 歌单每行自动按「歌名 + 歌手」匹配本地库：匹配到打绿色「本地可播」标签，点击直接播本地文件；匹配不到打蓝色「QQ音乐 ↗」标签，点击打开 `https://y.qq.com/n/ryqq/search?w=歌名 歌手` 官方页面收听。卡片主播放键同理（有本地文件播本地，否则变成 ↗ 跳 QQ 音乐）。
+- 模式和选中的 QQ 歌曲也存 `wf-player-v1`，刷新后保持。
+- **现阶段做不到**（需 QQ 音乐官方接入资格，开发者平台暂未向个人开放）：博客内扫码授权、自动同步「我喜欢的音乐」、用绿钻在站内播完整歌曲。已预留接入点：卡片里的「扫码授权 QQ 音乐（待官方开放）」按钮、`WFPlayer.QQ_OAUTH`（也可在加载前设 `window.WF_QQ_OAUTH = { enabled: true, clientId: '…', redirectUri: '…' }` 启用按钮）、`WFPlayer.qqAuth.register(provider)`。
+
+### 版权与旧「站内音频」
+
+- 仓库是公开的，`assets/audio/*.mp3` 拿到直链就能下载，访问口令只加密 `data.js`，**不保护音频文件**。所以商业录音不要提交进仓库；自己的 mp3 用本地音乐模式（文件只留在本机浏览器）。
+- `assets/audio/` 里原有的 4 首 Kevin MacLeod（CC BY 4.0，署名见 `assets/audio/CREDITS.md`）新播放器不再读取，可留可删；后台歌单的「站内音频 / 上传音频 / 试听」按钮仍会写入 `src`，但对新播放器无效。
+
+### 调试与版本
+
+- 控制台：`WFPlayer.state()` 查看状态（模式、本地库数量、当前曲目、播放时间等）；`WFPlayer.mount(el)` 重挂卡片；`WFPlayer.importFiles(fileList, folder)` 等价于导入（自测用，平时不用）。
+- 资源版本：`index.html` 中 `player.js / player.css / journal.js / boot.js` 为 `?v=20261231b`；改动这些文件后记得同步升版本号（`boot.js` 的 `?v=` 会自动带给它加载的 `app.js / admin.js`）。
 
 ## 首页日历
 

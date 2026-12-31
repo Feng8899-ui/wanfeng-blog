@@ -130,16 +130,8 @@
     const email=String(SITE.contact||'').match(/[\w.+-]+@[\w.-]+\.\w+/)?.[0];
     mail.href=email?'mailto:'+email:'#/guest';
     sub.href=github; sub.title='在 GitHub 选择 Watch 订阅仓库更新';sub.target='_blank';sub.rel='noreferrer';
-    const audio=$('#bgAudio'), play=$('#playBtn');
-    insert(audio,'<small class="no-track" role="status"></small>','beforebegin');
-    function track(){
-      play.disabled=!audio.getAttribute('src')||!!audio.error;
-      $('.no-track').textContent=play.disabled?(audio.error?'音频加载失败，请切换曲目':'歌单展示 · 暂无音源'):'';
-      if(play.disabled)play.setAttribute('aria-label','当前曲目不可播放');
-    }
-    const mo=new MutationObserver(track);mo.observe(audio,{attributes:true,attributeFilter:['src']});
-    audio.addEventListener('error',track);audio.addEventListener('loadedmetadata',track);track();
-    dispose=()=>{mo.disconnect();audio.pause();audio.removeEventListener('error',track);audio.removeEventListener('loadedmetadata',track)};
+    // 播放器交给 assets/player.js（双模式：本地音乐 / QQ 音乐）接管；这里不再暂停音频，切路由也不中断播放
+    dispose=()=>{};
     const stats=$('.col-right .tone-sage');
     $('.stat-sub',stats).before(...all('.card-star .stat-row'));
     $('.card-star').remove();
