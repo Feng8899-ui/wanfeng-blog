@@ -221,7 +221,7 @@
   }
 
   function calendarHTML() {
-    return `<section class="card tone-apricot cal-card">${calInnerHTML()}</section>`;
+    return `<section class="card tone-apricot cal-card skin-pad">${calInnerHTML()}</section>`;
   }
 
   function calRerender() {
@@ -547,7 +547,7 @@
         <span>${hasContent ? "在文章里写到 STM32、Python、Git 等词，这里会自动出现。" : "写下技术笔记，提到 STM32、Python、Git 等词，这里会自动生成你的技术栈。"}</span>
       </div>`;
     }
-    return `<section class="card skill-card tone-mint">
+    return `<section class="card skill-card tone-mint skin-note">
           <div class="skill-head"><h3 class="card-title">技术栈</h3><span class="skill-auto" title="根据你写的文章和随笔自动生成，不需要手动维护">自动生成</span></div>
           ${body}
         </section>`;
@@ -568,7 +568,7 @@
   function homeConcertHTML() {
     const list = getConcerts();
     if (!list.length) {
-      return `<section class="card tone-coral home-concert home-concert-empty" id="homeConcert">
+      return `<section class="card tone-coral home-concert home-concert-empty skin-stub skin-stub-c" id="homeConcert">
         <div class="home-concert-head">
           <div class="home-concert-title"><b>看过的演唱会</b><span>还没有记录</span></div>
           <a class="home-concert-more" href="#/concerts">去添加 →</a>
@@ -592,7 +592,7 @@
     const latestText = latest
       ? `<b>${esc(concertDateText(latest.date))}</b> · ${esc([latest.city, latest.title || latest.venue].filter(Boolean).join(" "))}`
       : "还没有标注日期的场次";
-    return `<section class="card tone-coral home-concert" id="homeConcert">
+    return `<section class="card tone-coral home-concert skin-stub skin-stub-c" id="homeConcert">
       <div class="home-concert-head">
         <div class="home-concert-title"><b>看过的演唱会</b><span>${cities.length} 个城市 · ${list.length} 场现场${unmapped.length ? ` · ${unmapped.length} 场待定位` : ""}</span></div>
         <a class="home-concert-more" href="#/concerts">足迹地图 →</a>
@@ -637,7 +637,7 @@
   function homeTravelHTML() {
     const list = getTravels();
     if (!list.length) {
-      return `<section class="card tone-teal home-concert home-concert-empty" id="homeTravel">
+      return `<section class="card tone-teal home-concert home-concert-empty skin-stub skin-stub-t" id="homeTravel">
         <div class="home-concert-head">
           <div class="home-concert-title"><b>去过的地方</b><span>还没有记录</span></div>
           <a class="home-concert-more" href="#/travels">去添加 →</a>
@@ -661,7 +661,7 @@
     const latestText = latest
       ? `<b>${esc(concertDateText(latest.date))}</b> · ${esc([latest.city, latest.spot].filter(Boolean).join(" "))}`
       : "还没有标注日期的行程";
-    return `<section class="card tone-teal home-concert" id="homeTravel">
+    return `<section class="card tone-teal home-concert skin-stub skin-stub-t" id="homeTravel">
       <div class="home-concert-head">
         <div class="home-concert-title"><b>去过的地方</b><span>${cities.length} 个城市 · ${list.length} 次旅行${unmapped.length ? ` · ${unmapped.length} 处待定位` : ""}</span></div>
         <a class="home-concert-more" href="#/travels">旅行足迹 →</a>
@@ -711,7 +711,7 @@
     const now = playlist[startIdx] || playlist[0];
     app.innerHTML = `<div class="home-grid">
       <aside class="col col-left">
-        <section class="card tone-pink">
+        <section class="card tone-pink skin-polaroid">
           <div class="profile-head">
             ${avatarHTML()}
             <div>
@@ -726,7 +726,7 @@
             <a href="#" aria-label="订阅" title="订阅">${ICONS.rss}</a>
           </div>
         </section>
-        <section class="card tone-blue">
+        <section class="card tone-blue skin-deck">
           <div class="now-label"><span>NOW PLAYING</span><span class="now-collection" id="nowCollection" title="播放列表">${esc(collectionLabel(playlist))}</span></div>
           <div class="now-body">
             <div class="now-cover"><svg viewBox="0 0 44 44" width="44" height="44"><rect width="44" height="44" fill="#2d3b4a"/><circle cx="22" cy="22" r="12" fill="#e8dcc8" opacity=".9"/><path d="M8 34c8-6 20-6 28 0" stroke="#b9c6d4" stroke-width="2" fill="none"/></svg></div>
@@ -754,17 +754,17 @@
         </section>
       </aside>
       <section class="col col-mid">
-        <button class="searchbar tone-lemon" id="homeSearch">
+        <button class="searchbar tone-lemon skin-search" id="homeSearch">
           ${icon('<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/>', 15)}
           <span>搜索文章、随笔……</span><span class="kbd">Ctrl K</span>
         </button>
-        <section class="card list-card tone-lilac">
+        <section class="card list-card tone-lilac skin-paper">
           <div class="list-head"><h2>最近更新</h2><small>${POSTS.length} 篇文章</small></div>
           ${visible.map(postRow).join("")}
         </section>
       </section>
       <aside class="col col-right">
-        <section class="card tone-sage">
+        <div class="skin-ticket-wrap"><section class="card tone-sage skin-ticket">
           <div class="stat-head">站点信息统计</div>
           <div class="stat-row"><span>建站时间</span><b>${SITE.since}</b></div>
           <div class="stat-row"><span>已运行</span><b>${daysSince(SITE.since)} 天</b></div>
@@ -772,7 +772,7 @@
           <div class="stat-row"><span>当前在线</span><b id="visitOnline" title="最近 1~2 分钟内正在浏览的人数（估算）">—</b></div>
           <div class="stat-sub">标签云</div>
           <div id="tagCloudWrap">${tagCloudHTML()}</div>
-        </section>
+        </section></div>
         <div class="map-pair">
           ${homeConcertHTML()}
           ${homeTravelHTML()}
