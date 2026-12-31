@@ -108,9 +108,9 @@ python -m http.server 8910
 - **保存后多久生效**：`index.html` 每次加载都会给 `assets/data.js` 带上时间戳（30 秒一档），保存后刷新一般 30–60 秒内就能看到，不需要等 10 分钟缓存，也不用强刷。
 - 不想要地图也可以只在后台填城市和场次，首页卡片、城市统计和时间线不需要地图 Key。
 
-## 首页音乐播放器（本地音乐 / QQ 音乐 双模式）
+## 首页音乐播放器（本地音乐 / 在线音乐 双模式）
 
-首页左栏蓝色「NOW PLAYING」卡片由 `assets/player.js` + `assets/player.css` 渲染（`app.js` 的 `home()` 只放一个 `#wfPlayer` 容器并调用 `WFPlayer.mount()`），分两个音源 Tab。
+首页左栏蓝色「NOW PLAYING」卡片由 `assets/player.js` + `assets/player.css` 渲染（`app.js` 的 `home()` 只放一个 `#wfPlayer` 容器并调用 `WFPlayer.mount()`），分两个音源 Tab：**📁 本地音乐**（自己电脑的文件夹，不上传）与 **🎵 在线音乐**（网易云 / QQ 音乐 / 酷狗，歌单展示 + 官网扫码登录 + 官方搜索页跳转）。
 
 ### 📁 本地音乐（不上传，只在本机浏览器里读）
 
@@ -122,12 +122,15 @@ python -m http.server 8910
 - 音频元素 `#wfAudio` 挂在 `<body>` 上而不是首页里，所以切到文章 / 其他页面时不会中断播放；回到首页卡片自动重新挂载并同步进度。
 - 「☰ 播放列表」弹窗：浏览整个本地库、点击切歌、更换文件夹、清空本地库。
 
-### 🎵 QQ 音乐（歌单展示 + 官方跳转）
+### 🎵 在线音乐（网易云 / QQ 音乐 / 酷狗：歌单展示 + 官网扫码登录）
 
 - 歌单直接读 `data.js` 的 `PLAYLIST`（写作后台 →「设置」→「正在听 · 歌单」手动维护歌名 / 歌手 / 时长即可，本模式下 `src` 字段不再必须）。
-- 歌单每行自动按「歌名 + 歌手」匹配本地库：匹配到打绿色「本地可播」标签，点击直接播本地文件；匹配不到打蓝色「QQ音乐 ↗」标签，点击打开 `https://y.qq.com/n/ryqq/search?w=歌名 歌手` 官方页面收听。卡片主播放键同理（有本地文件播本地，否则变成 ↗ 跳 QQ 音乐）。
-- 模式和选中的 QQ 歌曲也存 `wf-player-v1`，刷新后保持。
-- **现阶段做不到**（需 QQ 音乐官方接入资格，开发者平台暂未向个人开放）：博客内扫码授权、自动同步「我喜欢的音乐」、用绿钻在站内播完整歌曲。已预留接入点：卡片里的「扫码授权 QQ 音乐（待官方开放）」按钮、`WFPlayer.QQ_OAUTH`（也可在加载前设 `window.WF_QQ_OAUTH = { enabled: true, clientId: '…', redirectUri: '…' }` 启用按钮）、`WFPlayer.qqAuth.register(provider)`。
+- 卡片下方有三个平台开关：**网易云（默认）/ QQ音乐 / 酷狗**，各自带品牌色圆点；选中状态存 `wf-player-v1`，刷新后保持。
+- **扫码登录**：点「📱 去 xx 扫码登录 ↗」会在新窗口打开所选平台官网（`music.163.com` / `y.qq.com` / `www.kugou.com`），在官网右上角点「登录」用手机 APP 扫码即可登录自己的账号（会员/绿钻曲库在自己浏览器里生效）。登录态完全留在平台自己的站点，**博客不接触、不保存账号密码，也不需要任何开发者资质**。
+- **点歌**：每行自动按「歌名 + 歌手」匹配本地库：匹配到打绿色「本地可播」标签，点击直接播本地文件；匹配不到打蓝色「{平台} ↗」标签，点击打开该平台官方搜索页（网易云 `music.163.com/#/search/m/?type=1&s=…`、QQ 音乐 `y.qq.com` 搜索、酷狗 `kugou.com` 搜索）。卡片主播放键同理。
+- **现阶段做不到**（需平台官方开放个人开发者接口，目前都未开放）：在博客页面内直接弹二维码授权、同步「我喜欢的音乐」、站内用会员播放完整歌曲。已预留通用接入点：`WFPlayer.QQ_OAUTH`（也可提前设 `window.WF_QQ_OAUTH = { enabled: true, … }`）、`WFPlayer.qqAuth.register(provider)`。
+- **增删平台**：平台表在 `assets/player.js` 顶部的 `DEFAULT_PLATFORMS`，每项 `{ id, name, short, color, search(q) → 搜索页, login → 官网, loginTip }`；也可以在加载 player.js 之前设 `window.WF_MUSIC_PLATFORMS = [...]` 整体替换（例如再加「咪咕音乐」「汽水音乐」）。
+- 早期版本 `wf-player-v1` 里存的 `mode: 'qq'` 会自动迁移成 `online`，不需要清缓存。
 
 ### 版权与旧「站内音频」
 
@@ -136,8 +139,8 @@ python -m http.server 8910
 
 ### 调试与版本
 
-- 控制台：`WFPlayer.state()` 查看状态（模式、本地库数量、当前曲目、播放时间等）；`WFPlayer.mount(el)` 重挂卡片；`WFPlayer.importFiles(fileList, folder)` 等价于导入（自测用，平时不用）。
-- 资源版本：`index.html` 里每个资源都带 `?v=`（当前 `anime.css / player.js / player.css` 为 `20261231c`，`journal.js / boot.js` 为 `20261231b`）；改动哪个文件就同步升它的版本号（`boot.js` 的 `?v=` 会自动带给它加载的 `app.js / admin.js`）。
+- 控制台：`WFPlayer.state()` 查看状态（模式、当前在线平台、本地库数量、当前曲目、播放时间等）；`WFPlayer.platforms` / `WFPlayer.platform()` 查看平台表与当前平台；`WFPlayer.mount(el)` 重挂卡片；`WFPlayer.importFiles(fileList, folder)` 等价于导入（自测用，平时不用）。
+- 资源版本：`index.html` 里每个资源都带 `?v=`（当前 `player.js / player.css` 为 `20261231d`，`anime.css` 为 `20261231c`，`journal.js / boot.js` 为 `20261231b`）；改动哪个文件就同步升它的版本号（`boot.js` 的 `?v=` 会自动带给它加载的 `app.js / admin.js`）。
 
 ## 首页日历
 

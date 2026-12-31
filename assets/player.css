@@ -86,16 +86,28 @@
 }
 .wf-player .plr-hint[hidden] { display: none; }
 
-/* ---------- QQ 音乐预留授权入口 ---------- */
-.wf-player .plr-qqnote { margin-top: 10px; display: grid; gap: 6px; }
-.wf-player .plr-qqauth {
-  width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  padding: 7px 8px; font: 700 10.5px/1.3 var(--sans); color: #5d5162;
-  background: #fff; border: 2px dashed #221a16; border-radius: 12px;
-  cursor: not-allowed;
+/* ---------- 在线音乐：平台切换 + 去官网扫码登录 ---------- */
+.wf-player .plr-plats { display: flex; gap: 6px; margin-top: 10px; }
+.wf-player .plr-plat {
+  flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+  padding: 5px 3px; font: 700 10.5px/1.1 var(--sans); color: #221a16; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: #fff; border: 2px solid #221a16; border-radius: 999px; box-shadow: 1.5px 1.5px 0 #221a16; cursor: pointer;
+  transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), box-shadow .15s, background .15s;
 }
-.wf-player .plr-qqauth em { font-style: normal; font-size: 9px; padding: 1px 5px; background: #ffe58a; border: 1.5px solid #221a16; border-radius: 999px; }
-.wf-player .plr-qqnote small { font: 700 9.5px/1.55 var(--sans); color: #4a3a30; text-align: center; }
+.wf-player .plr-plat i { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--p, #ff5d4d); border: 1.5px solid #221a16; }
+.wf-player .plr-plat:hover { transform: translate(-1px, -2px); box-shadow: 2.5px 3px 0 #221a16; }
+.wf-player .plr-plat.is-on { background: var(--cr-yellow, #ffd63f); font-weight: 800; transform: none; box-shadow: 1.5px 1.5px 0 #221a16; }
+.wf-player .plr-login { display: grid; gap: 6px; margin-top: 8px; }
+.wf-player .plr-loginbtn {
+  width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 8px 8px; font: 400 13.5px/1.15 "WF Kuaile", "Microsoft YaHei", sans-serif; letter-spacing: .02em;
+  color: #221a16; background: var(--cr-yellow, #ffd63f); border: 2.5px solid #221a16; border-radius: 999px;
+  box-shadow: 2.5px 2.5px 0 #221a16; cursor: pointer;
+  transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), box-shadow .15s, background .15s;
+}
+.wf-player .plr-loginbtn:hover { background: #fff; transform: translate(-1px, -2px); box-shadow: 4px 5px 0 #221a16; }
+.wf-player .plr-login small { font: 700 9.5px/1.55 var(--sans); color: #4a3a30; text-align: center; }
+.wf-player .plr-login small.plr-reserve { color: #6b5a50; font-weight: 600; }
 
 /* ---------- 播放列表弹窗（body 下，自带一套蜡笔配色） ---------- */
 dialog.plr-dialog {
@@ -163,5 +175,7 @@ dialog.plr-dialog::backdrop { background: rgba(14, 10, 22, .58); backdrop-filter
   .wf-player .plr-ctl { width: 27px; height: 27px; }
   .wf-player .player-btns .play-btn { width: 38px; height: 38px; }
   .wf-player .plr-btn { font-size: 14px; padding: 8px 6px; }
+  .wf-player .plr-plat { font-size: 11.5px; padding: 6px 3px; }
+  .wf-player .plr-loginbtn { font-size: 15px; padding: 9px 8px; }
   .wf-player .now-label { font-size: 14.5px; }
 }

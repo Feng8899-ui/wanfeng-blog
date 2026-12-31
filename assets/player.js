@@ -1,17 +1,18 @@
-/* 晚风小站 · 双模式音乐播放器（A 本地音乐 / C QQ 音乐）
+/* 晚风小站 · 双模式音乐播放器（A 本地音乐 / C 在线音乐：网易云 · QQ 音乐 · 酷狗）
  *
  * A 模式（本地音乐，不上传）：
- *   - 「导入音乐」用浏览器目录选择（showDirectoryPicker，或退化为 <input webkitdirectory>）选一个文件夹（如 D:\music）
+ *   - 「导入音乐」用浏览器目录选择（showDirectoryPicker，或退化为 <input webkitdirectory>）选一个文件夹（如 D 盘的 music 目录）
  *   - 只在本机浏览器读取 mp3 / wav / m4a / ogg / flac / aac：解析 ID3 歌名 / 歌手 / 封面 + 读取时长
  *   - File 对象放进浏览器 IndexedDB（wf-music-lib），刷新后仍然可用；任何文件都不会上传到服务器
  *   - 记忆播放进度、歌单顺序；支持随机、单曲循环、列表循环；音频元素挂在 body 上，切换路由不中断
- * C 模式（QQ 音乐）：
+ * C 模式（在线音乐，多平台）：
  *   - 歌单来自 data.js 的 PLAYLIST（写作后台 → 设置 → 首页歌单 手动维护）
- *   - 点歌时优先匹配本地曲库（歌名 + 歌手），有就直接播本地文件；没有就打开 QQ 音乐官方搜索页收听
- *   - 博客内扫码授权 / 同步喜欢 / 绿钻播放需要 QQ 音乐官方接口权限，目前未对个人开放：
- *     已预留 QQ_OAUTH（window.WF_QQ_OAUTH 可覆盖）与 WFPlayer.qqAuth.register()，开放后接上即可
+ *   - 点歌时优先匹配本地曲库（歌名 + 歌手），有就直接播本地文件；没有就打开所选平台（网易云 / QQ音乐 / 酷狗）的官方搜索页收听
+ *   - 「扫码登录」：新窗口打开所选平台官网，用户用自己的 APP 扫码登录自己的账号（登录态在该平台自己的页面里，博客不接触账号密码）
+ *   - 平台官方 OAuth 直连（在博客内扫码、同步我喜欢）需平台对个人开放；已预留 QQ_OAUTH（window.WF_QQ_OAUTH）与 WFPlayer.qqAuth.register()
+ *   - 平台表可通过 window.WF_MUSIC_PLATFORMS 整体替换/追加（结构见 DEFAULT_PLATFORMS）
  *
- * 对外接口：window.WFPlayer = { mount, state, QQ_OAUTH, qqAuth, importFiles }
+ * 对外接口：window.WFPlayer = { mount, state, QQ_OAUTH, qqAuth, platforms, platform, importFiles }
  */
 (() => {
   'use strict';
@@ -21,10 +22,32 @@
   const DB_NAME = 'wf-music-lib';
   const DB_STORE = 'tracks';
   const STATE_KEY = 'wf-player-v1';
-  const QQ_SEARCH = 'https://y.qq.com/n/ryqq/search?w=';
-  // 预留：QQ 音乐官方 OAuth。开发者平台（developer.y.qq.com）目前未向个人开放注册
+  /* 在线音源平台：search(q) 返回「关键词搜索页」，login 返回「官网首页（右上角登录 → APP 扫码）」
+     short 用于标签（2~4 字），color 用于平台小圆点；加载前设 window.WF_MUSIC_PLATFORMS 可整体替换 */
+  const DEFAULT_PLATFORMS = [
+    {
+      id: 'netease', name: '网易云音乐', short: '网易云', color: '#ff3d3d',
+      search: (q) => 'https://music.163.com/#/search/m/?type=1&s=' + encodeURIComponent(q),
+      login: 'https://music.163.com/', loginTip: '在打开的官网右上角点「登录」，用网易云音乐 APP 扫码'
+    },
+    {
+      id: 'qq', name: 'QQ音乐', short: 'QQ音乐', color: '#2fc27a',
+      search: (q) => 'https://y.qq.com/n/ryqq/search?w=' + encodeURIComponent(q),
+      login: 'https://y.qq.com/', loginTip: '在打开的官网右上角点「登录」，用 QQ 音乐 APP 扫码'
+    },
+    {
+      id: 'kugou', name: '酷狗音乐', short: '酷狗', color: '#2f8bff',
+      search: (q) => 'https://www.kugou.com/yy/html/search.html#searchType=song&searchKeyWord=' + encodeURIComponent(q),
+      login: 'https://www.kugou.com/', loginTip: '在打开的官网右上角点「登录」，用酷狗音乐 APP 扫码'
+    }
+  ];
+  const PLATFORMS = (Array.isArray(window.WF_MUSIC_PLATFORMS) && window.WF_MUSIC_PLATFORMS.length ? window.WF_MUSIC_PLATFORMS : DEFAULT_PLATFORMS)
+    .filter((p) => p && p.id && typeof p.search === 'function')
+    .map((p) => Object.assign({ name: p.id, short: p.id, color: '#ff5d4d', login: '', loginTip: '' }, p));
+  function platformById(id) { return PLATFORMS.find((p) => p.id === id) || PLATFORMS[0]; }
+  // 预留：平台官方 OAuth 直连（QQ 音乐开发者平台等目前未对个人开放注册，默认不启用）
   const QQ_OAUTH = Object.assign(
-    { enabled: false, clientId: '', redirectUri: '', authorizeUrl: 'https://graph.qq.com/oauth2.0/authorize' },
+    { enabled: false, clientId: '', redirectUri: '', authorizeUrl: '' },
     window.WF_QQ_OAUTH || {}
   );
   const IC = {
@@ -49,12 +72,13 @@
 
   /* ---------------- 状态 ---------------- */
   const S = {
-    mode: 'local',        // 'local' | 'qq'
+    mode: 'local',        // 'local' | 'online'（旧版存的 'qq' 会自动迁移成 'online'）
+    platform: 'netease',  // 在线音源平台 id：netease / qq / kugou …
     lib: [],              // [{id, path, name, size, lastModified, title, artist, album, dur, cover(Blob), file(File), coverUrl}]
     loaded: false,        // 是否已从 IndexedDB 读完
     folder: '',           // 上次导入的文件夹名
     localId: null,        // 当前（或上次）本地曲目
-    qqKey: null,          // QQ 歌单当前选中项（title|artist）
+    qqKey: null,          // 在线歌单当前选中项（title|artist）
     shuffle: false,
     repeat: 'all',        // 'all' | 'one' | 'off'
     queue: [],
@@ -77,7 +101,9 @@
     try {
       const raw = JSON.parse(localStorage.getItem(STATE_KEY) || '{}');
       if (raw && typeof raw === 'object') {
-        if (raw.mode === 'qq' || raw.mode === 'local') S.mode = raw.mode;
+        if (raw.mode === 'qq' || raw.mode === 'online') S.mode = 'online';
+        else if (raw.mode === 'local') S.mode = 'local';
+        if (typeof raw.platform === 'string') S.platform = raw.platform;
         if (typeof raw.shuffle === 'boolean') S.shuffle = raw.shuffle;
         if (raw.repeat === 'all' || raw.repeat === 'one' || raw.repeat === 'off') S.repeat = raw.repeat;
         if (typeof raw.localId === 'string') S.localId = raw.localId;
@@ -93,7 +119,7 @@
     saveTimer = setTimeout(() => {
       try {
         localStorage.setItem(STATE_KEY, JSON.stringify({
-          mode: S.mode, shuffle: S.shuffle, repeat: S.repeat,
+          mode: S.mode, platform: S.platform, shuffle: S.shuffle, repeat: S.repeat,
           localId: S.localId, qqKey: S.qqKey, folder: S.folder, progress: S.progress
         }));
       } catch (e) { /* 隐私模式等场景写不进去就算了 */ }
@@ -320,9 +346,12 @@
     }
     return list.map((s) => Object.assign(s, { key: s.title + '|' + s.artist }));
   }
-  function qqUrl(song) {
-    return QQ_SEARCH + encodeURIComponent((song.title + ' ' + (song.artist || '')).trim());
+  // 当前选中的在线平台 + 歌名歌手 → 该平台官方搜索页
+  function onlineUrl(song) {
+    const q = (song.title + ' ' + (song.artist || '')).trim();
+    return platformById(S.platform).search(q);
   }
+
   function matchLocal(title, artist) {
     const t = normKey(title);
     if (!t || !S.lib.length) return null;
@@ -471,22 +500,24 @@
     paint();
   }
 
-  function openQQSong(song) {
+  // 在线歌单里点一首歌：本地有 → 播本地；没有 → 打开当前在线平台的官方搜索页
+  function openOnlineSong(song) {
     if (!song) return;
     const hit = matchLocal(song.title, song.artist);
+    S.qqKey = song.key;
     if (hit) {
-      S.qqKey = song.key;
       playLocal(hit.id);
       hint('本地曲库有《' + hit.title + '》，直接播放本地文件');
       paint();
     } else {
-      S.qqKey = song.key;
+      const plat = platformById(S.platform);
       saveState();
-      try { window.open(qqUrl(song), '_blank', 'noopener'); } catch (e) { /* 弹窗被拦 */ }
-      hint('本地库没有《' + song.title + '》，已打开 QQ 音乐官方收听页');
+      try { window.open(onlineUrl(song), '_blank', 'noopener'); } catch (e) { /* 弹窗被拦 */ }
+      hint('本地库没有《' + song.title + '》，已打开' + plat.name + '官方搜索页');
       paint();
     }
   }
+
 
   /* ---------------- 提示 ---------------- */
   function hint(text) {
@@ -662,6 +693,7 @@
 
   function cardHTML() {
     const local = S.mode === 'local';
+    const plat = platformById(S.platform);
     const list = qqList();
     const curLocal = S.lib.find((t) => t.id === S.localId) || S.lib[0] || null;
     const curQQ = qqCurrent();
@@ -685,14 +717,14 @@
       }
     } else if (curQQ) {
       const hit = matchLocal(curQQ.title, curQQ.artist);
-      body = '<div class="now-body plr-window"><div class="now-cover">' + (hit ? proxyCover(hit) : IC.note) + '</div><div class="now-meta"><span class="now-song">' + esc(curQQ.title) + '</span><span class="now-artist">' + esc(curQQ.artist || '未知歌手') + (hit ? ' · 本地可播' : ' · QQ 音乐') + '</span></div></div>';
+      body = '<div class="now-body plr-window"><div class="now-cover">' + (hit ? proxyCover(hit) : IC.note) + '</div><div class="now-meta"><span class="now-song">' + esc(curQQ.title) + '</span><span class="now-artist">' + esc(curQQ.artist || '未知歌手') + (hit ? ' · 本地可播' : ' · ' + esc(plat.short)) + '</span></div></div>';
     } else {
       body = '<div class="now-body plr-window plr-nolib"><div class="now-cover">' + IC.note + '</div><div class="now-meta"><span class="now-song">歌单还是空的</span><span class="now-artist">写作后台 → 设置 → 首页歌单</span></div></div>';
     }
 
     /* 播放控制 */
     let playingThis = false;
-    let jump = false; // QQ 模式下没有本地文件 → 主按钮变成「去 QQ 音乐听」
+    let jump = false; // 在线模式下没有本地文件 → 主按钮变成「去所选平台听」
     if (local) {
       playingThis = S.playing && loadedCurrent() && S.localId === (curLocal && curLocal.id);
     } else {
@@ -701,7 +733,7 @@
       else jump = true;
     }
     const playIcon = playingThis ? IC.pause : (jump ? IC.jump : IC.play);
-    const playLabel = jump ? '去 QQ 音乐听' + (curQQ ? '《' + curQQ.title + '》' : '') : (playingThis ? '暂停' : '播放');
+    const playLabel = jump ? '去' + plat.name + '听' + (curQQ ? '《' + curQQ.title + '》' : '') : (playingThis ? '暂停' : '播放');
 
     const ctlShuffle = local ? '<button type="button" class="plr-ctl' + (S.shuffle ? ' is-on' : '') + '" data-plr-act="shuffle" aria-pressed="' + S.shuffle + '" title="' + (S.shuffle ? '随机播放：开' : '随机播放：关') + '" aria-label="随机播放">' + IC.shuffle + '</button>' : '';
     const repeatTitle = S.repeat === 'one' ? '单曲循环' : S.repeat === 'all' ? '列表循环' : '顺序播放（播完停下）';
@@ -718,22 +750,27 @@
         '<span class="plr-tot">' + tm.tot + '</span>' +
       '</div>';
 
-    /* QQ 音乐（预留官方授权入口） */
-    const qqNote = local ? '' :
-      '<div class="plr-qqnote">' +
-        '<button type="button" class="plr-qqauth" data-qq-oauth ' + (QQ_OAUTH.enabled ? '' : 'disabled') + ' title="' + (QQ_OAUTH.enabled ? '授权 QQ 音乐账号' : 'QQ 音乐开发者平台暂未向个人开放注册，接口已预留') + '">🔐 扫码授权 QQ 音乐<em>' + (QQ_OAUTH.enabled ? '即将开放' : '待官方开放') + '</em></button>' +
-        '<small>' + (matched ? '歌单里 ' + matched + ' / ' + list.length + ' 首本地可播，其余去 QQ 音乐官方页听' : '点歌：本地有就直接播，没有就去 QQ 音乐官方页听') + '</small>' +
+    /* 在线音乐：平台切换 + 去所选平台官网扫码登录（登录在对方官网完成，博客不接触账号） */
+    const platBtns = PLATFORMS.map((p) =>
+      '<button type="button" class="plr-plat' + (p.id === plat.id ? ' is-on' : '') + '" data-plr-platform="' + esc(p.id) + '" style="--p:' + esc(p.color || '#ff5d4d') + '" aria-pressed="' + (p.id === plat.id) + '" title="切到' + esc(p.name) + '"><i aria-hidden="true"></i>' + esc(p.short) + '</button>'
+    ).join('');
+    const onlineBlock = local ? '' :
+      '<div class="plr-plats" role="group" aria-label="在线音源平台">' + platBtns + '</div>' +
+      '<div class="plr-login">' +
+        '<button type="button" class="plr-loginbtn" data-plr-act="login" title="' + esc(plat.loginTip) + '">📱 去' + esc(plat.name) + '扫码登录 ↗</button>' +
+        '<small>' + (matched ? '歌单里 ' + matched + ' / ' + list.length + ' 首本地可播，其余去' + esc(plat.name) + '官方页听' : '点歌：本地有就直接播，没有就去' + esc(plat.name) + '官方页听') + '</small>' +
+        '<small class="plr-reserve">登录在官方页面完成，博客不保存你的账号；' + (QQ_OAUTH.enabled ? '官方直连已启用' : '官方直连接口已预留（待平台对个人开放）') + '</small>' +
       '</div>';
 
     const shortHint = local && S.lib.length && !S.hint
       ? '' : '';
-    const hintHTML = '<div class="plr-hint"' + (S.hint || (!local && list.length && !QQ_OAUTH.enabled) ? '' : ' hidden') + '>' + esc(S.hint || (local ? '' : '仅支持展示歌单与跳转官方收听；博客内授权/绿钻播放待官方开放')) + '</div>' + shortHint;
+    const hintHTML = '<div class="plr-hint"' + (S.hint ? '' : ' hidden') + '>' + esc(S.hint) + '</div>' + shortHint;
 
     return '' +
       '<div class="now-label"><span>NOW PLAYING</span><span class="now-collection" title="当前曲库">' + badge + '</span></div>' +
       '<div class="plr-tabs" role="tablist" aria-label="音源">' +
         '<button type="button" role="tab" class="plr-tab' + (local ? ' is-on' : '') + '" data-plr-mode="local" aria-selected="' + local + '">📁 本地音乐</button>' +
-        '<button type="button" role="tab" class="plr-tab' + (!local ? ' is-on' : '') + '" data-plr-mode="qq" aria-selected="' + !local + '">🎵 <span class="plr-lat">QQ</span>音乐</button>' +
+        '<button type="button" role="tab" class="plr-tab' + (!local ? ' is-on' : '') + '" data-plr-mode="online" aria-selected="' + !local + '">🎵 在线音乐</button>' +
       '</div>' +
       body +
       '<div class="progress" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(tm.pct) + '" title="点击跳转进度"><i style="width:' + tm.pct.toFixed(1) + '%"></i></div>' +
@@ -742,7 +779,7 @@
         '<button type="button" class="plr-btn" data-plr-act="import">📂 导入音乐</button>' +
         '<button type="button" class="plr-btn" data-plr-act="list">☰ 播放列表</button>' +
       '</div>' +
-      qqNote + hintHTML;
+      onlineBlock + hintHTML;
   }
 
   function updateProgressUI() {
@@ -784,7 +821,7 @@
       if (qq) {
         dlg.close();
         const song = qqList().find((s) => s.key === qq.dataset.plrQq);
-        openQQSong(song);
+        openOnlineSong(song);
         return;
       }
       const act = e.target.closest('[data-plr-act]');
@@ -812,19 +849,20 @@
         '<div class="plr-dfoot"><button type="button" class="plr-btn" data-plr-act="import">📂 导入 / 更换文件夹</button>' + (S.lib.length ? '<button type="button" class="plr-btn" data-plr-act="clear">清空本地库</button>' : '') + '<span class="plr-note">文件只保存在本机浏览器，不会上传</span></div>';
     }
     const list = qqList();
+    const plat = platformById(S.platform);
     const rows = list.map((s, i) => {
       const hit = matchLocal(s.title, s.artist);
       return '<button type="button" class="plr-row' + (s.key === S.qqKey ? ' is-cur' : '') + '" data-plr-qq="' + esc(s.key) + '">' +
         '<span class="plr-n">' + String(i + 1).padStart(2, '0') + '</span>' +
         '<span class="plr-info"><b>' + esc(s.title) + '</b><small>' + esc(s.artist || '未知歌手') + '</small></span>' +
-        (hit ? '<span class="plr-tag is-local">本地可播</span>' : '<span class="plr-tag is-qq">QQ音乐 ↗</span>') +
+        (hit ? '<span class="plr-tag is-local">本地可播</span>' : '<span class="plr-tag is-qq">' + esc(plat.short) + ' ↗</span>') +
         '<span class="plr-dur">' + esc(s.total || '--:--') + '</span>' +
       '</button>';
     }).join('');
     const matched = list.filter((s) => matchLocal(s.title, s.artist)).length;
     return '<div class="plr-dhead"><b>我的歌单</b><span>' + list.length + ' 首 · 本地可播 ' + matched + ' 首</span><button type="button" class="plr-x" data-plr-close aria-label="关闭">×</button></div>' +
       '<div class="plr-list">' + (rows || '<p class="plr-empty">歌单是空的。<br>去写作后台 → 设置 → 首页歌单 里添加歌曲。</p>') + '</div>' +
-      '<div class="plr-dfoot"><span class="plr-note">点歌：本地有 → 直接播本地文件；没有 → 打开 QQ 音乐官方页收听</span>' + (list.length ? '<button type="button" class="plr-btn" data-plr-act="import">📂 导入本地音乐</button>' : '') + '</div>';
+      '<div class="plr-dfoot"><span class="plr-note">点歌：本地有 → 直接播本地文件；没有 → 打开' + esc(plat.name) + '官方搜索页收听</span>' + (list.length ? '<button type="button" class="plr-btn" data-plr-act="import">📂 导入本地音乐</button>' : '') + '</div>';
   }
   function openList() {
     const dlg = ensureDialog();
@@ -847,19 +885,36 @@
     const modeBtn = t.closest('[data-plr-mode]');
     if (modeBtn) {
       const m = modeBtn.dataset.plrMode;
-      if ((m === 'qq' || m === 'local') && S.mode !== m) { S.mode = m; saveState(); paint(); }
+      if ((m === 'online' || m === 'local') && S.mode !== m) { S.mode = m; saveState(); paint(); }
+      return;
+    }
+    const platBtn = t.closest('[data-plr-platform]');
+    if (platBtn) {
+      const id = platBtn.dataset.plrPlatform;
+      if (PLATFORMS.some((p) => p.id === id) && S.platform !== id) {
+        S.platform = id;
+        saveState();
+        hint('在线音源已切到 ' + platformById(id).name + '：点歌会去它的官方搜索页');
+        paint();
+      }
       return;
     }
     const actBtn = t.closest('[data-plr-act]');
     if (!actBtn) {
       if (t.closest('[data-qq-oauth]')) {
-        if (!QQ_OAUTH.enabled) hint('QQ 音乐开发者平台暂未向个人开放注册，拿到官方资格后这里就能扫码授权');
+        if (!QQ_OAUTH.enabled) hint('官方直连接口已预留（QQ 音乐等暂未对个人开发者开放）；现在请用「去…扫码登录」到官网登录');
       }
       return;
     }
     const act = actBtn.dataset.plrAct;
     if (act === 'import') { pickFolder(); return; }
     if (act === 'list') { openList(); return; }
+    if (act === 'login') {
+      const p = platformById(S.platform);
+      if (p.login) { try { window.open(p.login, '_blank', 'noopener'); } catch (e) { /* 弹窗被拦 */ } }
+      hint('已打开' + p.name + '官网：' + (p.loginTip || '在官网登录后回来点歌即可'));
+      return;
+    }
     if (act === 'shuffle') { S.shuffle = !S.shuffle; buildQueue(); saveState(); paint(); return; }
     if (act === 'repeat') { S.repeat = S.repeat === 'all' ? 'one' : S.repeat === 'one' ? 'off' : 'all'; saveState(); paint(); return; }
     if (act === 'prev') {
@@ -891,8 +946,9 @@
             if (audio.paused) audio.play().catch(() => {}); else audio.pause();
           } else playLocal(hit.id);
         } else {
-          try { window.open(qqUrl(song), '_blank', 'noopener'); } catch (err) { /* 弹窗被拦 */ }
-          hint('本地库没有《' + song.title + '》，已打开 QQ 音乐官方收听页');
+          const plat = platformById(S.platform);
+          try { window.open(onlineUrl(song), '_blank', 'noopener'); } catch (err) { /* 弹窗被拦 */ }
+          hint('本地库没有《' + song.title + '》，已打开' + plat.name + '官方搜索页');
           paint();
         }
       }
@@ -921,6 +977,8 @@
 
   window.WFPlayer = {
     mount,
+    platforms: PLATFORMS,
+    platform() { return platformById(S.platform); },
     QQ_OAUTH,
     qqAuth: {
       // 预留：拿到 QQ 音乐官方接入资格后，把 provider 传进来（返回 Promise），按钮就会启用
@@ -935,7 +993,7 @@
     },
     state() {
       return {
-        mode: S.mode, lib: S.lib.length, loaded: S.loaded, folder: S.folder, localId: S.localId,
+        mode: S.mode, platform: S.platform, lib: S.lib.length, loaded: S.loaded, folder: S.folder, localId: S.localId,
         qqKey: S.qqKey, shuffle: S.shuffle, repeat: S.repeat, playing: S.playing,
         dur: audio && isFinite(audio.duration) ? audio.duration : S.dur,
         time: audio ? audio.currentTime : 0, paused: audio ? audio.paused : true,
