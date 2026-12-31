@@ -35,7 +35,7 @@
     shuffle: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3.1c2.2 0 3.5 1.1 4.7 2.8l2.4 3.4c1.2 1.7 2.5 2.8 4.7 2.8H21"/><path d="M3 16h3.1c1.5 0 2.6-.5 3.5-1.4"/><path d="M17.8 7H21"/><path d="M18.6 4.2 21 7l-2.4 2.8"/><path d="M18.6 13.2 21 16l-2.4 2.8"/></svg>',
     repeat: '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12V9.5A2.5 2.5 0 0 1 6.5 7H19"/><path d="M16.6 4.4 19.2 7l-2.6 2.6"/><path d="M20 12v2.5A2.5 2.5 0 0 1 17.5 17H5"/><path d="M7.4 14.4 4.8 17l2.6 2.6"/></svg>',
     jump: '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg>',
-    note: '<svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true"><rect width="44" height="44" fill="#2d3b4a"/><circle cx="22" cy="22" r="12" fill="#e8dcc8" opacity=".9"/><path d="M8 34c8-6 20-6 28 0" stroke="#b9c6d4" stroke-width="2" fill="none"/></svg>'
+    note: '<svg viewBox="0 0 44 44" width="44" height="44" aria-hidden="true"><rect width="44" height="44" fill="#45b6ff"/><circle cx="22" cy="22" r="14" fill="#fff3c4" stroke="#221a16" stroke-width="3"/><circle cx="22" cy="22" r="5" fill="#ff5d4d" stroke="#221a16" stroke-width="3"/><circle cx="22" cy="22" r="1.6" fill="#221a16"/></svg>'
   };
 
   /* ---------------- 小工具 ---------------- */
@@ -733,7 +733,7 @@
       '<div class="now-label"><span>NOW PLAYING</span><span class="now-collection" title="当前曲库">' + badge + '</span></div>' +
       '<div class="plr-tabs" role="tablist" aria-label="音源">' +
         '<button type="button" role="tab" class="plr-tab' + (local ? ' is-on' : '') + '" data-plr-mode="local" aria-selected="' + local + '">📁 本地音乐</button>' +
-        '<button type="button" role="tab" class="plr-tab' + (!local ? ' is-on' : '') + '" data-plr-mode="qq" aria-selected="' + !local + '">🎵 QQ音乐</button>' +
+        '<button type="button" role="tab" class="plr-tab' + (!local ? ' is-on' : '') + '" data-plr-mode="qq" aria-selected="' + !local + '">🎵 <span class="plr-lat">QQ</span>音乐</button>' +
       '</div>' +
       body +
       '<div class="progress" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(tm.pct) + '" title="点击跳转进度"><i style="width:' + tm.pct.toFixed(1) + '%"></i></div>' +

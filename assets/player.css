@@ -1,133 +1,167 @@
 /* ============================================================
    首页播放器 · 双模式（本地音乐 / QQ 音乐）样式
-   依附 .home-grid .skin-deck 卡片；弹窗在 body 下，独立配色
+   配套「蜡笔涂鸦皮肤 v3」：粗描边 + 糖果色 + 硬投影 + 卡通字
+   卡片内的配色变量（--cr-*）来自 anime.css 的 .home-grid
    ============================================================ */
 
-/* ---------- 音源切换 ---------- */
-.wf-player .plr-tabs { display: flex; gap: 6px; margin: 0 0 10px; }
+/* ---------- 顶部 NOW PLAYING ---------- */
+.wf-player .now-label {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  margin-bottom: 10px; font: 400 13.5px/1 "WF Kuaile", "Microsoft YaHei", "PingFang SC", sans-serif;
+  letter-spacing: .07em; color: #221a16;
+}
+.wf-player .now-collection {
+  max-width: 64%; padding: 3px 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 700 10px/1.1 var(--sans); letter-spacing: .01em; color: #221a16;
+  background: var(--cr-yellow, #ffd63f); border: 2px solid #221a16; border-radius: 999px;
+  box-shadow: 1.5px 1.5px 0 #221a16;
+}
+
+/* ---------- 音源切换 Tab ---------- */
+.wf-player .plr-tabs { display: flex; gap: 7px; margin: 0 0 10px; }
 .wf-player .plr-tab {
-  flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 3px;
-  padding: 6px 4px; font: 700 11px/1.1 var(--sans); letter-spacing: .02em; white-space: nowrap;
-  color: #16151a; background: #fff; border: 2px solid #16151a; border-radius: 10px 8px 11px 8px;
-  box-shadow: 2px 2px 0 #16151a; cursor: pointer;
+  flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  padding: 7px 4px; font: 400 13px/1.1 "WF Kuaile", "Microsoft YaHei", sans-serif; letter-spacing: .02em;
+  white-space: nowrap; color: #221a16; background: #fff; border: 2.5px solid #221a16;
+  border-radius: 13px 11px 14px 11px; box-shadow: 2.5px 2.5px 0 #221a16; cursor: pointer;
   transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), box-shadow .15s, background .15s;
 }
-.wf-player .plr-tab:hover { transform: translate(-1px, -2px); box-shadow: 3px 4px 0 #16151a; }
-.wf-player .plr-tab.is-on { background: #1e9bff; color: #fff; box-shadow: 2px 2px 0 #16151a; }
-.wf-player .plr-tab.is-on:hover { transform: none; box-shadow: 2px 2px 0 #16151a; }
-
-/* 唱片窗右侧给从卡片边缘探出的企鹅贴纸让位 */
-.wf-player .now-body { padding-right: 24px; }
+.wf-player .plr-tab:hover { transform: translate(-1px, -2px); box-shadow: 3.5px 4px 0 #221a16; }
+.wf-player .plr-tab.is-on { background: var(--cr-red, #ff5d4d); color: #fff; }
+.wf-player .plr-tab.is-on:hover { transform: none; box-shadow: 2.5px 2.5px 0 #221a16; }
+/* 卡通字体里的拉丁大写 Q 像方框，QQ 两个字母改用常规粗体，避免看成豆腐块 */
+.plr-lat { font-family: var(--sans); font-weight: 800; letter-spacing: .01em; margin: 0 .5px; }
 
 /* ---------- 唱片封面 ---------- */
 .wf-player .now-cover { overflow: hidden; }
 .wf-player .now-cover img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .wf-player .now-cover svg { display: block; width: 100%; height: 100%; }
-.wf-player .plr-nolib .now-song { color: #4a4650; }
+.wf-player .now-song { font: 800 13px/1.3 var(--sans); color: #221a16; }
+.wf-player .now-artist { font: 700 10.5px/1.35 var(--sans); color: #5a4436; }
+.wf-player .plr-nolib .now-song { color: #5a4436; }
 .wf-player .plr-nolib .now-artist { white-space: normal; line-height: 1.45; }
 
 /* ---------- 进度条 ---------- */
 .wf-player .progress { cursor: pointer; position: relative; }
-.wf-player .progress::after {
-  content: ""; position: absolute; left: 0; right: 0; top: -7px; bottom: -7px;
-}
+.wf-player .progress::after { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; }
 
 /* ---------- 控制条 ---------- */
-.wf-player .player-row { gap: 6px; }
+.wf-player .player-row { gap: 6px; color: #4a3a30; font-weight: 800; }
 .wf-player .plr-cur, .wf-player .plr-tot { min-width: 28px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .wf-player .plr-tot { text-align: right; }
 .wf-player .player-btns { gap: 5px; }
 .wf-player .plr-ctl {
-  position: relative; width: 22px; height: 22px; padding: 0; display: grid; place-items: center;
-  color: #16151a; background: transparent; border: 0; border-radius: 50%; cursor: pointer;
-  transition: background .15s, transform .15s cubic-bezier(.34, 1.56, .64, 1);
+  position: relative; width: 24px; height: 24px; padding: 0; display: grid; place-items: center;
+  color: #221a16; background: transparent; border: 2px solid transparent; border-radius: 50%; cursor: pointer;
+  transition: background .15s, transform .15s cubic-bezier(.34, 1.56, .64, 1), border-color .15s, box-shadow .15s;
 }
-.wf-player .plr-ctl:hover { background: rgba(255, 255, 255, .78); transform: scale(1.14); }
-.wf-player .plr-ctl.is-on { background: #fff; box-shadow: 0 0 0 1.5px #16151a; }
-.wf-player .plr-ctl.is-off { opacity: .45; }
+.wf-player .plr-ctl:hover { background: #fff; border-color: #221a16; transform: scale(1.12); }
+.wf-player .plr-ctl.is-on { background: #fff; border-color: #221a16; box-shadow: 1.5px 1.5px 0 #221a16; }
+.wf-player .plr-ctl.is-off { opacity: .42; }
 .wf-player .plr-one {
-  position: absolute; right: -2px; bottom: -3px; width: 12px; height: 12px; display: grid; place-items: center;
-  font: 800 8px/1 var(--sans); font-style: normal; color: #fff; background: #16151a; border-radius: 50%;
+  position: absolute; right: -4px; bottom: -4px; width: 13px; height: 13px; display: grid; place-items: center;
+  font: 800 8px/1 var(--sans); font-style: normal; color: #fff; background: #221a16; border-radius: 50%;
 }
-.wf-player .player-btns .play-btn { width: 32px; height: 32px; flex: none; position: relative; }
+.wf-player .player-btns .play-btn { width: 34px; height: 34px; flex: none; position: relative; }
 .wf-player .player-btns .play-btn svg { width: 14px; height: 14px; }
-.wf-player .player-btns .play-btn.is-jump { background: #fff !important; color: #16151a !important; }
+.wf-player .player-btns .play-btn.is-jump { background: #fff !important; color: #221a16 !important; }
 
-/* ---------- 底部按钮 ---------- */
-.wf-player .plr-foot { display: flex; gap: 8px; margin-top: 10px; }
+/* ---------- 底部按钮（导入音乐 / 播放列表） ---------- */
+.wf-player .plr-foot { display: flex; gap: 8px; margin-top: 11px; }
 .plr-btn {
   flex: 1 1 0; min-width: 0; display: inline-flex; align-items: center; justify-content: center; gap: 4px;
-  padding: 6px 6px; font: 700 10.5px/1.2 var(--sans); letter-spacing: .02em; white-space: nowrap;
-  color: #16151a; background: #fff; border: 2px solid #16151a; border-radius: 9px 7px 10px 7px;
-  box-shadow: 2px 2px 0 #16151a; cursor: pointer;
+  padding: 7px 6px; font: 400 13px/1.15 "WF Kuaile", "Microsoft YaHei", sans-serif; letter-spacing: .02em;
+  white-space: nowrap; color: #221a16; background: #fff; border: 2.5px solid #221a16;
+  border-radius: 999px; box-shadow: 2.5px 2.5px 0 #221a16; cursor: pointer;
   transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), box-shadow .15s, background .15s;
 }
-.plr-btn:hover { background: #ffe66d; transform: translate(-1px, -2px); box-shadow: 3px 4px 0 #16151a; }
+.plr-btn:hover { background: var(--cr-yellow, #ffd63f); transform: translate(-1px, -2px); box-shadow: 4px 5px 0 #221a16; }
 .plr-btn:active { transform: translate(1px, 1px); box-shadow: none; }
 
 /* ---------- 提示行 ---------- */
 .wf-player .plr-hint {
-  margin-top: 8px; padding: 5px 8px; font: 600 10px/1.55 var(--sans); color: #2f2b3a;
-  background: rgba(255, 255, 255, .72); border: 1.5px dashed #16151a; border-radius: 8px;
+  margin-top: 9px; padding: 6px 9px; font: 700 10px/1.55 var(--sans); color: #4a3a30;
+  background: #fff3c9; border: 2px dashed #221a16; border-radius: 12px;
   overflow-wrap: anywhere;
 }
 .wf-player .plr-hint[hidden] { display: none; }
 
 /* ---------- QQ 音乐预留授权入口 ---------- */
-.wf-player .plr-qqnote { margin-top: 10px; display: grid; gap: 5px; }
+.wf-player .plr-qqnote { margin-top: 10px; display: grid; gap: 6px; }
 .wf-player .plr-qqauth {
   width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
-  padding: 6px 8px; font: 700 10px/1.3 var(--sans); color: #5d5869;
-  background: rgba(255, 255, 255, .55); border: 1.5px dashed #16151a; border-radius: 8px;
+  padding: 7px 8px; font: 700 10.5px/1.3 var(--sans); color: #5d5162;
+  background: #fff; border: 2px dashed #221a16; border-radius: 12px;
   cursor: not-allowed;
 }
-.wf-player .plr-qqauth em { font-style: normal; font-size: 9px; opacity: .78; }
-.wf-player .plr-qqnote small { font: 600 9.5px/1.55 var(--sans); color: #2f2b3a; text-align: center; }
+.wf-player .plr-qqauth em { font-style: normal; font-size: 9px; padding: 1px 5px; background: #ffe58a; border: 1.5px solid #221a16; border-radius: 999px; }
+.wf-player .plr-qqnote small { font: 700 9.5px/1.55 var(--sans); color: #4a3a30; text-align: center; }
 
-/* ---------- 播放列表弹窗 ---------- */
+/* ---------- 播放列表弹窗（body 下，自带一套蜡笔配色） ---------- */
 dialog.plr-dialog {
-  margin: auto; padding: 0; border: 2.5px solid #16151a; border-radius: 18px 14px 19px 15px;
-  background: #fff8ea; color: #16151a; width: min(92vw, 470px); max-width: 92vw; max-height: 82vh;
-  box-shadow: 8px 9px 0 #16151a; overflow: hidden;
+  --d-ink: #221a16; --d-paper: #fffdf6; --d-yellow: #ffd63f; --d-red: #ff5d4d;
+  margin: auto; padding: 0; border: 3.5px solid var(--d-ink); border-radius: 26px 20px 24px 20px;
+  background: var(--d-paper); color: var(--d-ink); width: min(92vw, 480px); max-width: 92vw; max-height: 82vh;
+  box-shadow: 8px 9px 0 rgba(18, 12, 24, .5); overflow: hidden;
 }
-dialog.plr-dialog::backdrop { background: rgba(12, 10, 20, .58); backdrop-filter: blur(3px); }
-.plr-dialog .plr-dhead { display: flex; align-items: center; gap: 8px; padding: 13px 14px 11px; border-bottom: 2.5px solid #16151a; }
-.plr-dialog .plr-dhead b { font: 800 14px/1.2 var(--sans); letter-spacing: .04em; }
-.plr-dialog .plr-dhead span { font: 700 10px/1.2 var(--sans); color: #5a5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+dialog.plr-dialog::backdrop { background: rgba(14, 10, 22, .58); backdrop-filter: blur(3px); }
+.plr-dialog[open] { display: flex; flex-direction: column; }
+.plr-dialog .plr-dhead {
+  display: flex; align-items: center; gap: 8px; padding: 12px 14px 11px;
+  background: var(--d-yellow); border-bottom: 3px solid var(--d-ink);
+}
+.plr-dialog .plr-dhead b {
+  font: 400 18px/1.2 "WF Kuaile", "Microsoft YaHei", sans-serif; letter-spacing: .03em; color: var(--d-ink);
+}
+.plr-dialog .plr-dhead span {
+  font: 700 10px/1.2 var(--sans); color: var(--d-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 3px 8px; background: #fff; border: 2px solid var(--d-ink); border-radius: 999px;
+}
 .plr-dialog .plr-x {
-  margin-left: auto; flex: none; width: 26px; height: 26px; display: grid; place-items: center;
-  font: 800 15px/1 var(--sans); color: #16151a; background: #ffe66d;
-  border: 2px solid #16151a; border-radius: 50%; box-shadow: 1.5px 1.5px 0 #16151a; cursor: pointer;
+  margin-left: auto; flex: none; width: 28px; height: 28px; display: grid; place-items: center;
+  font: 800 16px/1 var(--sans); color: #fff; background: var(--d-red);
+  border: 2.5px solid var(--d-ink); border-radius: 50%; box-shadow: 2px 2px 0 var(--d-ink); cursor: pointer;
 }
-.plr-dialog .plr-x:hover { transform: translate(-1px, -1px); }
-dialog.plr-dialog[open] { display: flex; flex-direction: column; }
-.plr-dialog .plr-list { flex: 1 1 auto; min-height: 0; max-height: 56vh; overflow: auto; padding: 9px 11px; display: grid; gap: 6px; align-content: start; }
+.plr-dialog .plr-x:hover { transform: translate(-1px, -1px); box-shadow: 3px 3px 0 var(--d-ink); }
+.plr-dialog .plr-list {
+  flex: 1 1 auto; min-height: 0; max-height: 56vh; overflow: auto;
+  padding: 10px 12px; display: grid; gap: 7px; align-content: start;
+}
 .plr-dialog .plr-row {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 10px; text-align: left;
-  color: #16151a; background: #fff; border: 2px solid #16151a; border-radius: 10px;
-  box-shadow: 2px 2px 0 #16151a; cursor: pointer; font-family: var(--sans);
+  color: var(--d-ink); background: #fff; border: 2.5px solid var(--d-ink); border-radius: 13px 11px 13px 11px;
+  box-shadow: 2.5px 2.5px 0 var(--d-ink); cursor: pointer; font-family: var(--sans);
   transition: transform .15s cubic-bezier(.34, 1.56, .64, 1), box-shadow .15s, background .15s;
 }
-.plr-dialog .plr-row:hover { background: #eaf4ff; transform: translate(-1px, -2px); box-shadow: 3px 4px 0 #16151a; }
-.plr-dialog .plr-row.is-cur { background: #ffe66d; }
-.plr-dialog .plr-n { flex: none; min-width: 18px; font: 800 11px/1 var(--sans); color: #5a5563; }
+.plr-dialog .plr-row:hover { background: #fff3c9; transform: translate(-1px, -2px); box-shadow: 3.5px 4.5px 0 var(--d-ink); }
+.plr-dialog .plr-row.is-cur { background: var(--d-yellow); }
+.plr-dialog .plr-n {
+  flex: none; min-width: 20px; font: 400 14px/1 "WF Kuaile", "Microsoft YaHei", sans-serif; color: #6b4a3a;
+}
 .plr-dialog .plr-info { flex: 1 1 auto; min-width: 0; display: grid; gap: 3px; }
 .plr-dialog .plr-info b { font: 700 12.5px/1.25 var(--sans); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.plr-dialog .plr-info small { font: 600 10px/1.2 var(--sans); color: #5a5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.plr-dialog .plr-dur { flex: none; font: 700 10px/1 var(--sans); color: #5a5563; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.plr-dialog .plr-tag { flex: none; padding: 3px 5px; font: 700 9px/1 var(--sans); border: 1.5px solid #16151a; border-radius: 6px; white-space: nowrap; }
-.plr-dialog .plr-tag.is-local { background: #b8f2d4; }
-.plr-dialog .plr-tag.is-qq { background: #a9d9ff; }
-.plr-dialog .plr-dfoot { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 13px 12px; border-top: 2px dashed rgba(22, 21, 26, .3); }
-.plr-dialog .plr-dfoot .plr-btn { flex: 0 0 auto; }
-.plr-dialog .plr-note { flex: 1 1 150px; font: 600 9.5px/1.45 var(--sans); color: #5a5563; }
-.plr-dialog .plr-empty { margin: 0; padding: 22px 8px; text-align: center; font: 600 12px/1.7 var(--sans); color: #5a5563; }
+.plr-dialog .plr-info small { font: 600 10px/1.2 var(--sans); color: #5a4436; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plr-dialog .plr-dur { flex: none; font: 800 10px/1 var(--sans); color: var(--d-ink); white-space: nowrap; font-variant-numeric: tabular-nums; }
+.plr-dialog .plr-tag {
+  flex: none; padding: 3px 6px; font: 700 9px/1 var(--sans); color: var(--d-ink);
+  border: 2px solid var(--d-ink); border-radius: 7px; white-space: nowrap;
+}
+.plr-dialog .plr-tag.is-local { background: #8ee6a0; }
+.plr-dialog .plr-tag.is-qq { background: #8fd4ff; }
+.plr-dialog .plr-dfoot {
+  display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 13px 12px;
+  border-top: 3px dashed rgba(34, 26, 22, .35);
+}
+.plr-dialog .plr-dfoot .plr-btn { flex: 0 0 auto; font-size: 12px; padding: 6px 12px; }
+.plr-dialog .plr-note { flex: 1 1 150px; font: 700 9.5px/1.45 var(--sans); color: #5a4436; }
+.plr-dialog .plr-empty { margin: 0; padding: 22px 8px; text-align: center; font: 700 12px/1.7 var(--sans); color: #5a4436; }
 
 /* ---------- 移动端 ---------- */
 @media (max-width: 760px) {
-  .wf-player .plr-tab { font-size: 12px; padding: 7px 4px; }
+  .wf-player .plr-tab { font-size: 14px; padding: 8px 4px; }
   .wf-player .player-btns { gap: 8px; }
-  .wf-player .plr-ctl { width: 26px; height: 26px; }
-  .wf-player .player-btns .play-btn { width: 36px; height: 36px; }
-  .wf-player .plr-btn { font-size: 11.5px; padding: 7px 6px; }
+  .wf-player .plr-ctl { width: 27px; height: 27px; }
+  .wf-player .player-btns .play-btn { width: 38px; height: 38px; }
+  .wf-player .plr-btn { font-size: 14px; padding: 8px 6px; }
+  .wf-player .now-label { font-size: 14.5px; }
 }
