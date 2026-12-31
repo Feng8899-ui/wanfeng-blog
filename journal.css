@@ -73,6 +73,25 @@ html[data-view=""] .app,.nav,.site-footer{max-width:var(--page)}
 .j-ticket span,.j-ticket b{font-size:12px}
 .j-ticket b{position:relative;border-top:2px dashed color-mix(in srgb,var(--tone-ink,#252333) 60%,#ffffff);padding-top:12px}
 .j-ticket b:after{content:"";position:absolute;right:0;bottom:0;width:38%;height:16px;background:repeating-linear-gradient(90deg,var(--tone-ink,#17161c) 0 2px,transparent 2px 3px,var(--tone-ink,#17161c) 3px 4px,transparent 4px 7px,var(--tone-ink,#17161c) 7px 11px,transparent 11px 13px)}
+/* ===== 旅行信封墙（#/travels）：一只信封 = 一个去过的地方 ===== */
+.j-envelopes{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,252px),1fr));gap:22px 18px;margin:12px 0 30px}
+.j-env{appearance:none;-webkit-appearance:none;position:relative;display:flex;flex-direction:column;justify-content:flex-end;min-height:178px;padding:92px 16px 14px;background:var(--env,#ffe3b3);border:var(--line);border-radius:12px;box-shadow:var(--lift);color:#181720;text-align:left;cursor:pointer;overflow:hidden;font-family:var(--sans);transition:transform .2s,box-shadow .2s}
+.j-env:hover{transform:translateY(-5px) rotate(-1.2deg);box-shadow:6px 8px 0 #17161c}
+.j-env:focus-visible{outline:2.5px dashed #17161c;outline-offset:3px}
+.j-env .env-flap{position:absolute;left:-1px;right:-1px;top:-1px;height:78px;background:var(--env-flap,#f0c98a);clip-path:polygon(0 0,100% 0,50% 100%);filter:drop-shadow(0 1.5px 0 rgba(23,22,28,.55));z-index:1}
+.j-env .env-no{position:absolute;top:12px;left:12px;z-index:3;padding:3px 6px;font:800 9.5px/1 var(--sans);letter-spacing:.08em;color:var(--env-deep,#6b4a2a);background:#fffc;border:1.5px solid #17161c;border-radius:5px}
+.j-env .env-stamp{position:absolute;top:10px;right:10px;z-index:3;width:44px;height:52px;padding:3px;background:#fff;border:2px solid #17161c;border-radius:3px;box-shadow:1.5px 2px 0 rgba(23,22,28,.28);transform:rotate(3deg)}
+.j-env .env-stamp i{display:grid;place-items:center;width:100%;height:100%;background:var(--env-deep,#6b4a2a);color:#fff;border:1.5px solid #17161c;border-radius:1px;font:800 21px/1 var(--sans);font-style:normal}
+.j-env .env-post{position:absolute;top:22px;right:50px;z-index:2;width:72px;height:40px;background-repeat:no-repeat;background-position:center;background-size:contain;opacity:.5;pointer-events:none}
+.j-env .env-seal{position:absolute;top:52px;left:50%;z-index:2;width:30px;height:30px;display:grid;place-items:center;transform:translate(-50%,-50%);background:var(--env-deep,#6b4a2a);color:#fff;border:2px solid #17161c;border-radius:50%;box-shadow:1.5px 2px 0 rgba(23,22,28,.35);font:800 14px/1 var(--sans);pointer-events:none}
+.j-env .env-seal::after{content:"";position:absolute;inset:3px;border:1.3px dashed rgba(255,255,255,.65);border-radius:50%}
+.j-env .env-body{position:relative;z-index:2;display:grid;gap:3px;min-width:0}
+.j-env .env-city{font:800 20px/1.25 var(--sans);color:#181720;letter-spacing:.02em}
+.j-env .env-spot{font:700 12.5px/1.45 var(--sans);color:#39333f;font-style:normal;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.j-env .env-date{font:800 10.5px/1 var(--sans);color:var(--env-deep,#6b4a2a);letter-spacing:.04em;margin-top:2px}
+.j-env .env-note{margin-top:6px;font:13px/1.6 var(--sans);color:#4b4654;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+@media (max-width:760px){.j-envelopes{grid-template-columns:1fr;gap:20px}.j-env{min-height:164px}}
+@media (prefers-reduced-motion:reduce){.j-env{transition:none}.j-env:hover{transform:none}}
 html[data-view=concerts] .concert-note,html[data-view=concerts] .concert-popup li p{display:none!important}
 .concert-layout,.concert-timeline,.about-grid{max-width:none}
 .j-heat{display:grid;grid-template-rows:repeat(7,14px);grid-auto-columns:14px;grid-auto-flow:column;gap:4px;overflow:auto;padding-bottom:12px}

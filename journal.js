@@ -343,6 +343,66 @@
     }
     $('#liveYear').onchange=show;show();
   }
+
+  // ===== 旅行信封：把去过的每个地方做成一只信封（邮票 + 邮戳 + 封口章），在 #/travels 页代替原来的文字时间线 =====
+  const ENV_PAPERS = ["#ffe3b3", "#ffeaa6", "#cdeec6", "#c3e6ff", "#dbd2ff", "#ffc9dc", "#c5f0e8", "#ffe0c9", "#e4eec0", "#cfe0ff"];
+  const ENV_POSTMARK = "data:image/svg+xml," + encodeURIComponent(
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 96 54'><g fill='none' stroke='#17161c' stroke-width='2.2' stroke-linecap='round'>" +
+    "<circle cx='27' cy='27' r='21'/><circle cx='27' cy='27' r='14.5' stroke-dasharray='3 3.4' stroke-width='1.6'/>" +
+    "<path d='M50 17c5-5 9 5 14 0s9 5 14 0 9 5 14 0'/><path d='M50 27c5-5 9 5 14 0s9 5 14 0 9 5 14 0'/><path d='M50 37c5-5 9 5 14 0s9 5 14 0 9 5 14 0'/></g></svg>"
+  ).replace(/'/g, "%27");
+  // 每个城市一份稳定的信封纸色：--env 纸面 / --env-flap 封口折页 / --env-deep 邮票与封口章
+  function envTone(city) {
+    const s = String(city || "旅行");
+    let h = 0;
+    for (const ch of s) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+    const hex = ENV_PAPERS[h % ENV_PAPERS.length];
+    return { hex, flap: mixHex(hex, "#7a5a34", 0.18), deep: mixHex(hex, "#1f1726", 0.56) };
+  }
+  function envelopeWall() {
+    const list = trips();
+    const wrap = $('.concert-timeline');
+    if (!list.length || !wrap) return;
+    const years = [], byYear = {};
+    list.forEach((t) => {
+      const y = date(t).slice(0, 4) || '未标日期';
+      if (!byYear[y]) { byYear[y] = []; years.push(y); }
+      byYear[y].push(t);
+    });
+    const ordered = years.flatMap((y) => byYear[y]);
+    wrap.innerHTML = years.map((y) =>
+      `<div class="group-title">${esc(y)}<span>${byYear[y].length} 次</span></div>` +
+      '<div class="j-envelopes">' + byYear[y].map((t) => {
+        const tone = envTone(t.city);
+        const no = String(list.length - list.indexOf(t)).padStart(3, '0');
+        const ch0 = Array.from(String(t.city || '旅').trim())[0] || '旅';
+        return `<button type="button" class="j-env" style="--env:${tone.hex};--env-flap:${tone.flap};--env-deep:${tone.deep}">` +
+          '<span class="env-flap" aria-hidden="true"></span>' +
+          '<span class="env-no">No. ' + no + '</span>' +
+          '<span class="env-stamp" aria-hidden="true"><i>' + esc(ch0) + '</i></span>' +
+          `<span class="env-post" aria-hidden="true" style="background-image:url('${ENV_POSTMARK}')"></span>` +
+          '<span class="env-seal" aria-hidden="true">' + esc(ch0) + '</span>' +
+          '<span class="env-body">' +
+            '<b class="env-city">' + esc(t.city || '未填城市') + '</b>' +
+            (t.spot ? '<em class="env-spot">' + esc(t.spot) + '</em>' : '') +
+            '<span class="env-date">' + esc(date(t).replace(/-/g, '.') || '未标日期') + '</span>' +
+            (t.note ? '<span class="env-note">' + esc(t.note) + '</span>' : '') +
+          '</span>' +
+        '</button>';
+      }).join('') + '</div>'
+    ).join('');
+    all('.j-env', wrap).forEach((btn, i) => btn.onclick = () => {
+      const t = ordered[i]; if (!t) return;
+      const media = String(t.note || '').split(/[；;]/).map((s) => s.trim()).map((s) => {
+        const src = url(s.slice(3).trim()); if (!src) return '';
+        if (s.startsWith('照片：')) return `<img loading="lazy" src="${src}" alt="旅行照片" referrerpolicy="no-referrer">`;
+        if (s.startsWith('视频：')) return `<video controls preload="none" src="${src}"></video>`;
+        return '';
+      }).join('');
+      const story = POSTS.find((p) => date(p) === date(t) && /旅行|游记|去过/.test(p.title + p.category));
+      dialog(`<small>TRAVEL　/　${esc(date(t))}</small><h2>${esc(t.city || '旅行')}${t.spot ? ' · ' + esc(t.spot) : ''}</h2>${t.note ? `<p>${esc(t.note)}</p>` : ''}${media}${story ? `<a href="${postLink(story)}">阅读旅行手记 →</a>` : ''}`);
+    });
+  }
   function yearPage(){
     const allYears=unique([thisYear,...[...POSTS,...NOTES,...trips(),...concerts()].map(c=>date(c).slice(0,4))]).filter(y=>/^\d{4}$/.test(y)).sort().reverse();
     insert(app,`<section class="j-album"><div class="j-section"><h2>这一年的足迹</h2><select id="j-year" aria-label="选择年份">${allYears.map(y=>'<option>'+y+'</option>').join('')}</select></div><div id="report"></div></section>`);
@@ -421,6 +481,7 @@
       all('[data-nav]').forEach(a=>a.classList.toggle('active',a.dataset.nav===route));fn();
     }else if($('.home-grid'))home();
     else if(route==='concerts')ticketWall();
+    else if(route==='travels')envelopeWall();
     else if(route==='about')about();
     else if(route.startsWith('post/')&&$('article.content-card'))article(POSTS.find(p=>postLink(p)===location.hash));
     else if(route==='notes'&&!NOTES.length)insert(app,'<p>还没有随笔，先去看看<a href="#/archive">文章归档 →</a></p>');
