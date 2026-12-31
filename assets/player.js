@@ -45,6 +45,8 @@
     .filter((p) => p && p.id && typeof p.search === 'function')
     .map((p) => Object.assign({ name: p.id, short: p.id, color: '#ff5d4d', login: '', loginTip: '' }, p));
   function platformById(id) { return PLATFORMS.find((p) => p.id === id) || PLATFORMS[0]; }
+  // 卡通字体的大写 Q 像方框：平台名里的「QQ」单独用常规粗体
+  function platHtml(p) { return esc(p.name).replace(/QQ/g, '<span class="plr-lat">QQ</span>'); }
   // 预留：平台官方 OAuth 直连（QQ 音乐开发者平台等目前未对个人开放注册，默认不启用）
   const QQ_OAUTH = Object.assign(
     { enabled: false, clientId: '', redirectUri: '', authorizeUrl: '' },
@@ -757,7 +759,7 @@
     const onlineBlock = local ? '' :
       '<div class="plr-plats" role="group" aria-label="在线音源平台">' + platBtns + '</div>' +
       '<div class="plr-login">' +
-        '<button type="button" class="plr-loginbtn" data-plr-act="login" title="' + esc(plat.loginTip) + '">📱 去' + esc(plat.name) + '扫码登录 ↗</button>' +
+        '<button type="button" class="plr-loginbtn" data-plr-act="login" title="' + esc(plat.loginTip) + '">📱 去' + platHtml(plat) + '扫码登录 ↗</button>' +
         '<small>' + (matched ? '歌单里 ' + matched + ' / ' + list.length + ' 首本地可播，其余去' + esc(plat.name) + '官方页听' : '点歌：本地有就直接播，没有就去' + esc(plat.name) + '官方页听') + '</small>' +
         '<small class="plr-reserve">登录在官方页面完成，博客不保存你的账号；' + (QQ_OAUTH.enabled ? '官方直连已启用' : '官方直连接口已预留（待平台对个人开放）') + '</small>' +
       '</div>';
