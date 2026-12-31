@@ -837,12 +837,12 @@ html[data-theme="paper"] .home-grid .card:hover { box-shadow: inset 0 0 0 9px va
   border: 2.5px solid var(--cr-ink);
   border-radius: 999px;
   background: #fff;
-  overflow: hidden;
+  overflow: visible; /* 让粉色的 F 进度头能探出进度条上下（填充条自己负责圆角） */
 }
 .home-grid .skin-deck .progress i {
   background: repeating-linear-gradient(-45deg, var(--cr-orange) 0 6px, var(--cr-yellow) 6px 12px);
   background-size: 17px 17px;
-  border-radius: 0;
+  border-radius: 999px;
 }
 .home-grid .skin-deck.is-playing .progress i { animation: wf-stripe .7s linear infinite; }
 .home-grid .skin-deck .player-btns button:hover { transform: scale(1.16); }

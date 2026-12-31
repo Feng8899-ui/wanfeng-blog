@@ -44,6 +44,23 @@
 /* ---------- 进度条 ---------- */
 .wf-player .progress { cursor: pointer; position: relative; }
 .wf-player .progress::after { content: ""; position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; }
+/* 进度头：粉色字母 F 贴纸，骑在填充条的最前面 */
+.wf-player .plr-thumb {
+  position: absolute; top: 50%; left: 0; transform: translate(-50%, -50%) rotate(-7deg); z-index: 3;
+  display: block; padding: 0; margin: 0;
+  font: 400 22px/1 "WF Kuaile", "Arial Rounded MT Bold", "Microsoft YaHei", sans-serif;
+  color: #ff4f9a;
+  -webkit-text-stroke: 3.6px #221a16;
+  paint-order: stroke fill;
+  filter:
+    drop-shadow(2.1px 0 0 #fff) drop-shadow(-2.1px 0 0 #fff)
+    drop-shadow(0 2.1px 0 #fff) drop-shadow(0 -2.1px 0 #fff)
+    drop-shadow(1.2px 2.2px 0 rgba(34, 26, 22, .3));
+  pointer-events: none;
+  user-select: none;
+  transition: left .22s linear;
+  will-change: left;
+}
 
 /* ---------- 控制条 ---------- */
 .wf-player .player-row { gap: 6px; color: #4a3a30; font-weight: 800; }

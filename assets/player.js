@@ -775,7 +775,7 @@
         '<button type="button" role="tab" class="plr-tab' + (!local ? ' is-on' : '') + '" data-plr-mode="online" aria-selected="' + !local + '">🎵 在线音乐</button>' +
       '</div>' +
       body +
-      '<div class="progress" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(tm.pct) + '" title="点击跳转进度"><i style="width:' + tm.pct.toFixed(1) + '%"></i></div>' +
+      '<div class="progress" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(tm.pct) + '" title="点击跳转进度"><i style="width:' + tm.pct.toFixed(1) + '%"></i><b class="plr-thumb" style="left:' + tm.pct.toFixed(1) + '%" aria-hidden="true">F</b></div>' +
       controls +
       '<div class="plr-foot">' +
         '<button type="button" class="plr-btn" data-plr-act="import">📂 导入音乐</button>' +
@@ -788,12 +788,15 @@
     if (!S.el || !audio) return;
     if (!isLiveShown()) return; // 卡片显示的不是正在播的那首：别把实时进度写上去
     const fill = S.el.querySelector('.progress i');
+    const thumb = S.el.querySelector('.plr-thumb');
     const cur = S.el.querySelector('.plr-cur');
     const tot = S.el.querySelector('.plr-tot');
     if (!fill) return;
     const d = isFinite(audio.duration) && audio.duration ? audio.duration : S.dur;
     if (d) {
-      fill.style.width = Math.max(0, Math.min(100, audio.currentTime / d * 100)).toFixed(1) + '%';
+      const pct = Math.max(0, Math.min(100, audio.currentTime / d * 100)).toFixed(1) + '%';
+      fill.style.width = pct;
+      if (thumb) thumb.style.left = pct; // 粉色 F 进度头跟着填充一起走
       if (cur) cur.textContent = fmtTime(audio.currentTime);
       if (tot) tot.textContent = fmtTime(d);
     }
