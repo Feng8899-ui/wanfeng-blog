@@ -22,24 +22,27 @@
   const thisYear = String(new Date().getFullYear());
   const external = (href, label) => `<a target="_blank" rel="noopener noreferrer" href="${href}">${esc(label)} ↗</a>`;
 
-  // ===== 现场票根配色：按歌手应援色上色 =====
-  // 表：歌手 → 应援色（依据百科 / 官方后援会公开说法整理：周杰伦粉、孙燕姿黄、张韶涵橘黄、邓紫棋紫、
-  // 王力宏红、周深蓝、李荣浩蓝、袁娅维蓝、林宥嘉绿…）。标题里出现歌手名即命中；没收录的歌手按名字哈希
-  // 稳定分一个底色。想改/新增某位歌手，直接在这里加一行即可（只写一个规范名也行，会自动按标题匹配）。
+  // ===== 现场票根配色：按歌手应援色上色（逐位核对过的版本，2026-12-31 修订） =====
+  // 表：歌手 → 应援色，依据见每行注释。有争议或查不到统一应援色的不硬塞颜色：
+  //   · 标题里出现歌手名即命中（长名优先），同一歌手多场演唱会自动同色；
+  //   · 表里没有的歌手（例：陈粒、周柏豪查不到公开统一的应援色）→ 彩虹色条 + 米白底（.is-rainbow），
+  //     不随便猜一个颜色；以后有了明确说法，在下面加一行 "歌手": "#色值" 就会覆盖。
   const ARTIST_TONES = {
-    "周杰伦": "#ff8fc0",                     // 粉
-    "孙燕姿": "#ffd23e",                     // 黄（克卜勒巡演「黄色星空」）
-    "张韶涵": "#ff9f3e",                     // 橘黄（涵情脉脉后援会）
-    "G.E.M.邓紫棋": "#a55bff", "邓紫棋": "#a55bff", // 紫
-    "王力宏": "#ff4d4d",                     // 红
-    "周深": "#3f8cff",                       // 蓝（生米）
-    "李荣浩": "#2f7bff",                     // 蓝（鲸鱼）
-    "袁娅维": "#63a8ff",                     // 蓝
-    "林宥嘉": "#34c759",                     // 绿
+    "周杰伦": "#ff8fc0",                     // 粉：媒体、百科均记「周杰伦 粉色」
+    "孙燕姿": "#ffd23e",                     // 黄：克卜勒巡演官方统一黄色荧光棒（「就在日落以后」官方周边是天空蓝/日落粉橘，未另定统一色）
+    "王力宏": "#ff4d4d",                     // 红：王力宏「红色火力全开」
+    "林宥嘉": "#34c759",                     // 绿：百科「应援色 绿色」
+    "G.E.M.邓紫棋": "#a55bff", "邓紫棋": "#a55bff", // 紫：百科 / QQ 音乐资料
+    "李荣浩": "#2f7bff",                     // 蓝：百科（粉丝名鲸鱼）
+    "周深": "#2f9bff",                       // 蓝：QQ 音乐资料（粉丝名生米）
+    "袁娅维": "#74b3ff",                     // 蓝
+    "袁一琦": "#3b82f6",                     // 蓝：粉丝名元气弹，粉丝安利指南写「应援色：蓝色」，现场是蓝海应援
+    "陶喆": "#2e86ff",                       // 蓝：Soul Power II 应援色是蓝 + 橙（蓝专 / 黑色柳丁），这里取主色蓝
+    "蔡依林": "#ff8a1f",                     // 橙：官方歌迷会「依林在线」——橙色是 JOLIN 亲选的应援色 🧡
+    "张韶涵": "#ffa63d",                     // 橘黄：官方授权后援会「涵情脉脉」回复的应援色（另一后援会「韶先队」是蓝，她本人偏好紫）
     "张惠妹": "#ff3b30", "五月天": "#3f7bff", "苏打绿": "#33c26e",
     "梁静茹": "#ff8fb3", "李宇春": "#ffd93b", "华晨宇": "#ff4438"
   };
-  const TONE_FALLBACK = ["#ff8fb3", "#ffb84d", "#ffe14d", "#7ed957", "#4dd0c8", "#63a8ff", "#b07cff", "#ff7a7a", "#ff9f68", "#8fd3a8"];
   const hexToRgb = hex => {
     let h = String(hex || '').replace('#', '');
     if (h.length === 3) h = h.replace(/./g, c => c + c);
@@ -54,18 +57,14 @@
     const low = s.toLowerCase();
     const keys = Object.keys(ARTIST_TONES).sort((a, b) => b.length - a.length);
     const hit = keys.find(k => low.includes(k.toLowerCase()));
-    let name, hex;
-    if (hit) { name = hit; hex = ARTIST_TONES[hit]; }
-    else {
-      name = s.split(/[\s「《『（(\-—:：/]/)[0].trim() || '未知歌手';
-      let h = 0;
-      for (const ch of name) h = (h * 31 + ch.codePointAt(0)) >>> 0;
-      hex = TONE_FALLBACK[h % TONE_FALLBACK.length];
+    if (hit) {
+      const hex = ARTIST_TONES[hit];
+      return { name: hit, hex, soft: mixHex(hex, '#ffffff', 0.68), ink: mixHex(hex, '#1f1726', 0.55), rainbow: false };
     }
-    return { name, hex, soft: mixHex(hex, '#ffffff', 0.68), ink: mixHex(hex, '#1f1726', 0.55) };
+    return { name: s.split(/[\s「《『（(\-—:：/]/)[0].trim() || '未知歌手', hex: '#d9d3c7', soft: '#fff8ea', ink: '#5a5563', rainbow: true };
   }
   // 票根内联样式：--tone 主色（顶部色条）/ --tone-soft 淡底 / --tone-ink 深色（条形码、日期）
-  const toneStyle = title => { const t = artistTone(title); return `--tone:${t.hex};--tone-soft:${t.soft};--tone-ink:${t.ink}`; };
+  const toneStyle = t => `--tone:${t.hex};--tone-soft:${t.soft};--tone-ink:${t.ink}`;
 
   const insert = (el, text, where='beforeend') => el.insertAdjacentHTML(where,text);
   const settings = key => {try {return localStorage.getItem('journal.'+key)} catch {return null}};
@@ -329,7 +328,7 @@
     function show(){
       const chosen=list.filter(c=>date(c).startsWith($('#liveYear').value));
       $('#j-live').innerHTML=liveReport(chosen);
-      $('.j-tickets').innerHTML=chosen.map(c=>`<button class="j-ticket" style="${toneStyle(c.title||c.venue)}"><small>LIVE　/　${esc(c.date)}</small><strong>${esc(c.title||c.venue)}</strong><span>${esc(c.city)}　${esc(c.venue)}</span><b>No. ${String(list.length-list.indexOf(c)).padStart(3,'0')}　 ↗</b></button>`).join('');
+      $('.j-tickets').innerHTML=chosen.map(c=>{const t=artistTone(c.title||c.venue);return `<button class="j-ticket${t.rainbow?' is-rainbow':''}" style="${toneStyle(t)}"><small>LIVE　/　${esc(c.date)}</small><strong>${esc(c.title||c.venue)}</strong><span>${esc(c.city)}　${esc(c.venue)}</span><b>No. ${String(list.length-list.indexOf(c)).padStart(3,'0')}　 ↗</b></button>`}).join('');
       all('.j-ticket').forEach((btn,i)=>btn.onclick=()=>{
         const c=chosen[i];
         const media=String(c.note||'').split(/[；;]/).map(s=>s.trim()).map(s=>{
